@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAA診所｜網路掛號系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"Inter"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-canvas: #F7F8F6;
+            --bg-card: #FFFFFF;
+            --bg-subtle: #EFF3F0;
+            --border-line: #DCE2DE;
+            --border-strong: #9EB0A6;
+            --ink-primary: #1A2421;
+            --ink-secondary: #52615C;
+            --clinic-teal: #1F5C4D;
+            --clinic-teal-light: #E6F0ED;
+            --alert-coral: #B84A39;
+            --alert-coral-bg: #FDF3F1;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--ink-primary);
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .clinic-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-line);
+            border-radius: 8px;
+        }
+
+        .clinic-input {
+            background-color: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            border-radius: 6px;
+            color: var(--ink-primary);
+            transition: border-color 0.15s ease;
+        }
+
+        .clinic-input:focus {
+            outline: none;
+            border-color: var(--clinic-teal);
+            box-shadow: 0 0 0 2px rgba(31, 92, 77, 0.14);
+        }
+
+        .slip-divider {
+            border-top: 1.5px dashed var(--border-strong);
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased pb-16">
+
+    <!-- 頂部診所招牌列 -->
+    <header class="bg-[var(--bg-card)] border-b border-[var(--border-line)]">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)] mb-1">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-medium">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[var(--clinic-teal)]"></span>
+                            <span id="liveClinicStatusText">目前門診：早診看診中</span>
+                        </span>
+                        <span class="hidden sm:inline">•</span>
+                        <span data-i18n="nhiBadge">全民健康保險特約診所</span>
+                    </div>
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]" data-i18n="clinicName">
+                            AAA診所
+                        </h1>
+                        <span class="text-xs sm:text-sm font-semibold text-[var(--clinic-teal)] tracking-wider uppercase">
+                            AAA CLINIC • ONLINE REGISTRATION
+                        </span>
+                    </div>
+                    <p class="text-xs text-[var(--ink-secondary)] mt-1" data-i18n="clinicDepts">
+                        家醫科 ・ 小兒科 ・ 耳鼻喉科
+                    </p>
+                </div>
+
+                <!-- 語系切換按鈕 -->
+                <div class="flex items-center gap-2 self-start sm:self-center">
+                    <button type="button" onclick="toggleLanguage()" class="px-3.5 py-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-[var(--clinic-teal-light)] text-xs font-semibold text-[var(--ink-primary)] cursor-pointer transition-colors">
+                        <span id="langBtnLabel">EN / 繁中</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 病患專用雙分頁導覽列 -->
+            <nav class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-[var(--border-line)]">
+                <button type="button" id="tabBtnBook" onclick="switchTab('book')" class="px-4 py-2 rounded-md text-xs sm:text-sm font-bold bg-[var(--clinic-teal)] text-white cursor-pointer transition-colors">
+                    <span data-i18n="navBook">1. 網路掛號 (Book Appointment)</span>
+                </button>
+                <button type="button" id="tabBtnManage" onclick="switchTab('manage')" class="px-4 py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors">
+                    <span data-i18n="navManage">2. 查詢 / 取消掛號 (Check / Cancel Booking)</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 系統通知橫幅（取代 alert） -->
+    <div id="toastBanner" class="hidden max-w-5xl mx-auto px-4 sm:px-6 mt-4">
+        <div class="p-3.5 rounded-md border border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] text-[var(--ink-primary)] text-xs sm:text-sm flex items-center justify-between gap-3">
+            <span id="toastMessage" class="font-medium"></span>
+            <button type="button" onclick="hideToast()" class="text-xs px-2 py-0.5 border border-[var(--border-strong)] rounded bg-white cursor-pointer">✕</button>
+        </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 mt-6">
+
+        <!-- =================================================================== -->
+        <!-- 分頁 1：網路掛號 (Book Appointment)                                  -->
+        <!-- =================================================================== -->
+        <section id="sectionBook" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- 左側選擇區（7 欄） -->
+            <div class="lg:col-span-7 space-y-5">
+
+                <!-- 步驟 1：選擇就診日期與時段 -->
+                <div class="clinic-card p-5">
+                    <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2.5 mb-4">
+                        <h2 class="text-base font-bold text-[var(--ink-primary)]">
+                            <span class="text-[var(--clinic-teal)] mr-1.5">STEP 1</span>
+                            <span data-i18n="step1Title">選擇就診日期與時段</span>
+                        </h2>
+                        <span class="text-xs text-[var(--ink-secondary)]" data-i18n="sundayClosedNote">週日固定休診</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-4">
+                        <div class="sm:col-span-5">
+                            <label for="visitDateInput" class="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5" data-i18n="labelVisitDate">
+                                就診日期 (Date)
+                            </label>
+                            <input type="date" id="visitDateInput" onchange="handleDateChange()" class="clinic-input w-full px-3 py-2 text-sm">
+                        </div>
+
+                        <div class="sm:col-span-7 flex flex-col justify-end">
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" id="quickTodayBtn" onclick="selectOffsetDate(0)" class="py-2 px-2 rounded-md border text-xs font-medium cursor-pointer text-center">
+                                    <span data-i18n="btnToday">今天</span><br><span id="todayLabel" class="text-[11px] opacity-80"></span>
+                                </button>
+                                <button type="button" id="quickTomorrowBtn" onclick="selectOffsetDate(1)" class="py-2 px-2 rounded-md border text-xs font-medium cursor-pointer text-center">
+                                    <span data-i18n="btnTomorrow">明天</span><br><span id="tomorrowLabel" class="text-[11px] opacity-80"></span>
+                                </button>
+                                <button type="button" id="quickDayAfterBtn" onclick="selectOffsetDate(2)" class="py-2 px-2 rounded-md border text-xs font-medium cursor-pointer text-center">
+                                    <span data-i18n="btnDayAfter">後天</span><br><span id="dayAfterLabel" class="text-[11px] opacity-80"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 週日休診提示 -->
+                    <div id="sundayHolidayAlert" class="hidden p-3.5 rounded-md border border-[var(--alert-coral)] bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] text-xs sm:text-sm font-medium mb-2">
+                        <span data-i18n="sundayHolidayMsg">週日休診 / Closed on Sundays：本診所週日全日休診，請改選週一至週六門診日期。</span>
+                    </div>
+
+                    <!-- 門診時段選擇 -->
+                    <div id="sessionSelectWrapper">
+                        <label class="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5" data-i18n="labelSession">
+                            門診時段 (Session)
+                        </label>
+                        <div id="sessionCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- 步驟 2：選擇科別與醫師 -->
+                <div class="clinic-card p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-line)] pb-2.5 mb-3.5">
+                        <h2 class="text-base font-bold text-[var(--ink-primary)]">
+                            <span class="text-[var(--clinic-teal)] mr-1.5">STEP 2</span>
+                            <span data-i18n="step2Title">選擇科別與醫師</span>
+                        </h2>
+                        <span class="text-xs text-[var(--ink-secondary)]" data-i18n="quotaRuleNote">每診網路限額 12 號</span>
+                    </div>
+
+                    <!-- 科別篩選按鈕 -->
+                    <div id="deptFilterTabs" class="flex flex-wrap gap-1.5 mb-3.5"></div>
+
+                    <!-- 醫師列表卡片 -->
+                    <div id="doctorCards" class="space-y-2.5"></div>
+                </div>
+
+                <!-- 步驟 3：就診症狀與資料填寫（症狀部分） -->
+                <div class="clinic-card p-5">
+                    <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2.5 mb-3">
+                        <h2 class="text-base font-bold text-[var(--ink-primary)]">
+                            <span class="text-[var(--clinic-teal)] mr-1.5">STEP 3</span>
+                            <span data-i18n="step3Title">就診症狀勾選（選填，可複選）</span>
+                        </h2>
+                        <span class="text-xs text-[var(--ink-secondary)]" data-i18n="optionalLabel">供醫師問診參考</span>
+                    </div>
+
+                    <div id="symptomTags" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+
+            <!-- 右側就診人資料填寫與掛號憑證區（5 欄） -->
+            <div class="lg:col-span-5 lg:sticky lg:top-6 space-y-5">
+                <div class="clinic-card p-5">
+                    <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2.5 mb-4">
+                        <h2 class="text-base font-bold text-[var(--ink-primary)]">
+                            <span class="text-[var(--clinic-teal)] mr-1.5">STEP 4</span>
+                            <span data-i18n="step4Title">就診人資料填寫</span>
+                        </h2>
+                        <span class="text-xs px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)]" data-i18n="slipPreviewTag">預約摘要</span>
+                    </div>
+
+                    <!-- 即時掛號摘要 -->
+                    <div class="p-3.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-line)] text-xs space-y-2 mb-4">
+                        <div class="flex justify-between gap-2">
+                            <span class="text-[var(--ink-secondary)]" data-i18n="sumDate">就診日期與時段</span>
+                            <span id="summaryDateSession" class="font-bold text-right">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-[var(--ink-secondary)]" data-i18n="sumDoctor">科別與醫師</span>
+                            <span id="summaryDoctor" class="font-bold text-right">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-[var(--ink-secondary)]" data-i18n="sumQueue">預計看診序號</span>
+                            <span id="summaryNextQueue" class="font-bold text-[var(--clinic-teal)] text-right">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2 pt-1 border-t border-[var(--border-line)]">
+                            <span class="text-[var(--ink-secondary)] shrink-0" data-i18n="sumSymptoms">就診症狀</span>
+                            <span id="summarySymptoms" class="text-right text-[var(--ink-primary)]">--</span>
+                        </div>
+                    </div>
+
+                    <form id="registrationForm" onsubmit="submitRegistration(event)" class="space-y-3.5">
+                        <div>
+                            <label for="patientName" class="block text-xs font-medium text-[var(--ink-secondary)] mb-1" data-i18n="fieldPatientName">
+                                姓名 (Full Name) *
+                            </label>
+                            <input type="text" id="patientName" required placeholder="例如：林志明 / Chih-Ming Lin" data-i18n-placeholder="phPatientName" class="clinic-input w-full px-3 py-2 text-sm">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="patientPhone" class="block text-xs font-medium text-[var(--ink-secondary)] mb-1" data-i18n="fieldPhone">
+                                    手機號碼 (Mobile Phone) *
+                                </label>
+                                <input type="tel" id="patientPhone" required placeholder="0912-345-678" data-i18n-placeholder="phPhone" class="clinic-input w-full px-3 py-2 text-sm">
+                            </div>
+
+                            <div>
+                                <label for="patientVerify" class="block text-xs font-medium text-[var(--ink-secondary)] mb-1" data-i18n="fieldVerify">
+                                    出生年月日或身分證後四碼 *
+                                </label>
+                                <input type="text" id="patientVerify" required placeholder="例如：5678 或 1992-05-14" data-i18n-placeholder="phVerify" class="clinic-input w-full px-3 py-2 text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-[var(--ink-secondary)] mb-1" data-i18n="fieldVisitType">
+                                初診 / 複診 (First / Return Visit)
+                            </label>
+                            <div class="grid grid-cols-2 gap-2" id="visitTypeGroup"></div>
+                        </div>
+
+                        <div>
+                            <label for="patientNotes" class="block text-xs font-medium text-[var(--ink-secondary)] mb-1" data-i18n="fieldNotes">
+                                補充備註或藥物過敏史 (Optional Notes)
+                            </label>
+                            <textarea id="patientNotes" rows="2" placeholder="例如：對盤尼西林過敏、需要診斷證明書..." data-i18n-placeholder="phNotes" class="clinic-input w-full px-3 py-2 text-sm"></textarea>
+                        </div>
+
+                        <div id="formValidationError" class="hidden p-2.5 rounded-md border border-[var(--alert-coral)] bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] text-xs font-medium"></div>
+
+                        <button type="submit" id="submitRegBtn" class="w-full py-2.5 px-4 rounded-md bg-[var(--clinic-teal)] hover:opacity-95 text-white font-bold text-sm cursor-pointer transition-opacity">
+                            <span data-i18n="btnConfirmReg">確認網路掛號 (Confirm Appointment)</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 掛號成功後顯示的「網路掛號憑證 (Appointment Slip)」 -->
+                <div id="receiptCard" class="hidden clinic-card p-5 border-2 border-[var(--clinic-teal)]">
+                    <div class="flex items-start justify-between gap-2 pb-2">
+                        <div>
+                            <span class="text-xs text-[var(--clinic-teal)] font-bold">AAA診所 • AAA CLINIC</span>
+                            <h3 class="text-lg font-bold text-[var(--ink-primary)]" data-i18n="receiptHeading">網路掛號憑證 (Appointment Slip)</h3>
+                        </div>
+                        <span class="px-2.5 py-1 rounded bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] text-xs font-bold" data-i18n="receiptBadge">
+                            掛號成功
+                        </span>
+                    </div>
+
+                    <p class="text-xs text-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] px-2.5 py-1.5 rounded mb-2" id="receiptSyncBanner" data-i18n="autoSyncStatusNote">
+                        ✓ 掛號資料已即時傳送至AAA診所櫃檯，請於建議報到時間前攜帶健保卡至櫃台報到。
+                    </p>
+
+                    <div class="slip-divider my-2"></div>
+
+                    <div id="receiptDetails" class="space-y-2 text-xs py-2"></div>
+
+                    <div class="slip-divider my-2"></div>
+
+                    <div class="pt-2 space-y-2">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <a id="receiptGcalBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-md bg-[var(--clinic-teal)] text-white text-xs font-bold text-center hover:opacity-95">
+                                + <span data-i18n="btnAddGoogleCal">加入 Google 日曆提醒</span>
+                            </a>
+                            <button type="button" id="receiptIcsBtn" class="py-2 px-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-medium cursor-pointer hover:bg-[var(--clinic-teal-light)]">
+                                ↓ <span data-i18n="btnDownloadIcs">下載行事曆 (.ics)</span>
+                            </button>
+                        </div>
+                        <button type="button" onclick="resetForNextPatient()" class="w-full py-2 px-3 rounded-md border border-[var(--border-line)] bg-white hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-secondary)] cursor-pointer">
+                            <span data-i18n="btnBookNext">繼續預約下一位 (Book Another Appointment)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- 分頁 2：查詢 / 取消掛號 (Check / Cancel Booking)                     -->
+        <!-- =================================================================== -->
+        <section id="sectionManage" class="hidden max-w-3xl mx-auto">
+            <div class="clinic-card p-5 sm:p-6">
+                <div class="border-b border-[var(--border-line)] pb-3 mb-4">
+                    <h2 class="text-lg font-bold text-[var(--ink-primary)]" data-i18n="manageHeading">查詢 / 取消掛號</h2>
+                    <p class="text-xs text-[var(--ink-secondary)] mt-1" data-i18n="manageDesc">
+                        請輸入「掛號單號（如 AAA-2601）」或「手機號碼」查詢看診序號。若臨時無法就診，請提前取消以釋出名額給其他病患。
+                    </p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2 mb-3">
+                    <input type="text" id="searchQueryInput" placeholder="輸入掛號單號 (如 AAA-2601) 或手機號碼..." data-i18n-placeholder="phSearchQuery" class="clinic-input flex-1 px-3.5 py-2 text-sm">
+                    <button type="button" onclick="executeSearch()" class="px-5 py-2 rounded-md bg-[var(--clinic-teal)] text-white text-sm font-bold cursor-pointer hover:opacity-95">
+                        <span data-i18n="btnSearchRecords">查詢掛號</span>
+                    </button>
+                </div>
+
+                <!-- 方便測試查詢與取消的示範掛號單號快捷鍵 -->
+                <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)] mb-5">
+                    <span data-i18n="quickDemoLabel">快速帶入測試單號：</span>
+                    <div id="activeRegPills" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <div id="searchResultList" class="space-y-3"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾與隱密診所連線設定入口 -->
+    <footer class="max-w-5xl mx-auto px-4 sm:px-6 mt-12 pt-4 border-t border-[var(--border-line)] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
+        <span data-i18n="footerCopyright">© AAA診所 AAA Clinic • 網路預約掛號系統</span>
+        <button type="button" onclick="openClinicSetupModal()" class="hover:text-[var(--ink-primary)] underline decoration-dotted cursor-pointer transition-colors">
+            <span id="footerSyncIndicator" class="inline-block w-1.5 h-1.5 rounded-full bg-[var(--border-strong)] mr-1 align-middle"></span>
+            <span data-i18n="footerSetupLink">診所後台連線設定</span>
+        </button>
+    </footer>
+
+    <!-- 取消掛號確認對話框（自訂 Modal，絕不使用 confirm()） -->
+    <div id="cancelConfirmModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+        <div class="clinic-card max-w-md w-full p-5 shadow-lg space-y-4">
+            <div class="border-b border-[var(--border-line)] pb-2.5">
+                <h3 class="text-base font-bold text-[var(--ink-primary)]" data-i18n="modalCancelTitle">確認取消掛號？</h3>
+            </div>
+            <p id="modalCancelBody" class="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeCancelModal()" class="px-4 py-2 rounded-md border border-[var(--border-strong)] bg-white text-xs font-medium text-[var(--ink-primary)] cursor-pointer">
+                    <span data-i18n="modalBtnKeep">保留預約</span>
+                </button>
+                <button type="button" id="modalConfirmCancelBtn" class="px-4 py-2 rounded-md bg-[var(--alert-coral)] text-white text-xs font-bold cursor-pointer hover:opacity-95">
+                    <span data-i18n="modalBtnConfirm">確定取消並釋出名額</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 診所端專用：Google Sheets & Google 日曆即時同步設定視窗 -->
+    <div id="clinicSetupModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="clinic-card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-3">
+                <div>
+                    <span class="text-[11px] font-bold text-[var(--clinic-teal)] uppercase tracking-wider">AAA CLINIC ADMIN SYNC</span>
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--ink-primary)]" data-i18n="setupModalTitle">診所端 Google Sheets & 日曆即時同步設定</h3>
+                </div>
+                <button type="button" onclick="closeClinicSetupModal()" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-bold cursor-pointer">✕</button>
+            </div>
+
+            <p class="text-xs text-[var(--ink-secondary)] leading-relaxed" data-i18n="setupModalDesc">
+                此設定僅供診所管理員使用。綁定 Google Apps Script Web App 網址後，病患每次送出掛號或取消預約時，系統都會在背景即時寫入「AAA診所掛號紀錄」Google 試算表，並自動建立／取消診所的 Google 日曆行程。
+            </p>
+
+            <!-- 1. Web App URL 設定 -->
+            <div class="p-3.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-line)] space-y-2.5">
+                <label for="clinicScriptUrlInput" class="block text-xs font-bold text-[var(--ink-primary)]" data-i18n="setupUrlLabel">
+                    Google Apps Script Web App 網址 (Deployment URL)
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="clinicScriptUrlInput" placeholder="https://script.google.com/macros/s/...../exec" class="clinic-input flex-1 px-3 py-2 text-xs font-mono">
+                    <button type="button" onclick="saveClinicScriptUrl()" class="px-4 py-2 rounded-md bg-[var(--clinic-teal)] text-white text-xs font-bold cursor-pointer hover:opacity-95 shrink-0">
+                        <span data-i18n="setupBtnSave">儲存連線網址</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span id="setupConnectionStatus" class="text-[11px] font-medium text-[var(--ink-secondary)]"></span>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="sendTestSyncRecord()" class="px-3 py-1.5 rounded border border-[var(--clinic-teal)] bg-white text-[var(--clinic-teal)] text-xs font-semibold cursor-pointer hover:bg-[var(--clinic-teal-light)]">
+                            <span data-i18n="setupBtnTest">發送測試掛號至 Sheets</span>
+                        </button>
+                        <button type="button" onclick="syncRemoteSlotCounts(true)" class="px-3 py-1.5 rounded border border-[var(--border-strong)] bg-white text-[var(--ink-primary)] text-xs font-medium cursor-pointer hover:bg-[var(--bg-subtle)]">
+                            <span data-i18n="setupBtnPull">立即同步雲端名額</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 一鍵複製 Apps Script 後端程式碼 -->
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-[var(--ink-primary)]" data-i18n="setupCodeHeading">步驟說明：請將下方程式碼貼入 Google 試算表的「擴充功能 → Apps Script」</span>
+                    <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded bg-[var(--ink-primary)] text-white text-xs font-bold cursor-pointer hover:opacity-90">
+                        <span id="copyCodeBtnText" data-i18n="setupBtnCopyCode">複製完整 Code.gs 程式碼</span>
+                    </button>
+                </div>
+                <ol class="list-decimal list-inside text-[11px] text-[var(--ink-secondary)] space-y-1 bg-white p-3 rounded border border-[var(--border-line)]">
+                    <li data-i18n="setupStep1">開啟一個新的 Google 試算表，點選上方選單「擴充功能」→「Apps Script」。</li>
+                    <li data-i18n="setupStep2">清空預設內容並貼上複製的程式碼，點擊「部署」→「新增部署作業」→ 類型選「網頁應用程式」。</li>
+                    <li data-i18n="setupStep3">執行身分選「我」，誰可以存取選「所有人」，完成授權後複製網頁應用程式網址貼回上方欄位即可。</li>
+                </ol>
+                <pre id="appsScriptSourcePre" class="p-3 rounded-md bg-[#1A2421] text-[#E6F0ED] text-[11px] font-mono overflow-x-auto max-h-48 leading-relaxed"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 0. 診所端雲端同步設定（可在此直接填入部署後的 Apps Script Web App URL）
+        // =====================================================================
+        const DEFAULT_CLINIC_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz8f0Gf_HE6TOBc8ca2hLXn2GsP_egHW1hTKTqXx6Oc80CIuFam-1NoMLixCX-pbeOZvQ/exec";
+        const CLINIC_URL_STORAGE_KEY = "aaa_clinic_apps_script_url_v1";
+
+        function getClinicWebhookUrl() {
+            const saved = localStorage.getItem(CLINIC_URL_STORAGE_KEY);
+            return (saved !== null ? saved : DEFAULT_CLINIC_SCRIPT_URL).trim();
+        }
+
+        // =====================================================================
+        // 1. 雙語字典（繁體中文 / English）
+        // =====================================================================
+        let currentLang = 'zh';
+
+        const I18N = {
+            zh: {
+                nhiBadge: '全民健康保險特約診所',
+                clinicName: 'AAA診所',
+                clinicDepts: '家醫科 ・ 小兒科 ・ 耳鼻喉科',
+                navBook: '1. 網路掛號 (Book Appointment)',
+                navManage: '2. 查詢 / 取消掛號 (Check / Cancel Booking)',
+                step1Title: '選擇就診日期與時段',
+                sundayClosedNote: '週日固定休診',
+                labelVisitDate: '就診日期 (Date)',
+                btnToday: '今天',
+                btnTomorrow: '明天',
+                btnDayAfter: '後天',
+                sundayHolidayMsg: '週日休診 / Closed on Sundays：本診所週日全日休診，請改選週一至週六門診日期。',
+                labelSession: '門診時段 (Session)',
+                step2Title: '選擇科別與醫師',
+                quotaRuleNote: '每診網路限額 12 號',
+                deptAll: '全部科別',
+                deptFamily: '家醫科',
+                deptPediatrics: '小兒科',
+                deptEnt: '耳鼻喉科',
+                step3Title: '就診症狀勾選（選填，可複選）',
+                optionalLabel: '供醫師問診參考',
+                step4Title: '就診人資料填寫',
+                slipPreviewTag: '預約摘要',
+                sumDate: '就診日期與時段',
+                sumDoctor: '科別與醫師',
+                sumQueue: '預計看診序號',
+                sumSymptoms: '就診症狀',
+                fieldPatientName: '姓名 (Full Name) *',
+                phPatientName: '例如：林志明 / Chih-Ming Lin',
+                fieldPhone: '手機號碼 (Mobile Phone) *',
+                phPhone: '0912-345-678',
+                fieldVerify: '出生年月日或身分證後四碼 *',
+                phVerify: '例如：5678 或 1992-05-14',
+                fieldVisitType: '初診 / 複診 (First / Return Visit)',
+                fieldNotes: '補充備註或藥物過敏史 (Optional Notes)',
+                phNotes: '例如：對盤尼西林過敏、需要診斷證明書...',
+                btnConfirmReg: '確認網路掛號 (Confirm Appointment)',
+                receiptHeading: '網路掛號憑證 (Appointment Slip)',
+                receiptBadge: '掛號成功',
+                autoSyncStatusNote: '✓ 掛號資料已即時傳送至AAA診所櫃檯，請於建議報到時間前攜帶健保卡至櫃台報到。',
+                btnAddGoogleCal: '加入 Google 日曆提醒',
+                btnDownloadIcs: '下載行事曆 (.ics)',
+                btnBookNext: '繼續預約下一位 (Book Another Appointment)',
+                manageHeading: '查詢 / 取消掛號',
+                manageDesc: '請輸入「掛號單號（如 AAA-2601）」或「手機號碼」查詢看診序號。若臨時無法就診，請提前取消以釋出名額給其他病患。',
+                phSearchQuery: '輸入掛號單號 (如 AAA-2601) 或手機號碼...',
+                btnSearchRecords: '查詢掛號',
+                quickDemoLabel: '快速帶入測試單號：',
+                remainingTpl: '剩餘 {rem} 名 / 限額 {max} 號',
+                estQueueTpl: '預計第 {q} 號 • 約 {time} 報到',
+                fullBadge: '已額滿 / Full',
+                visitFirst: '初診 (First Visit)',
+                visitReturn: '複診 (Return Visit)',
+                noneSelected: '未勾選（現場主訴）',
+                btnCancelSlot: '取消掛號並釋出名額 (Cancel Appointment & Release Slot)',
+                statusRegistered: '已掛號',
+                statusCancelled: '已取消',
+                errSunday: '週日休診，請改選週一至週六的就診日期。',
+                errNoDoctor: '此時段所選醫師已額滿，請改選其他醫師或門診時段。',
+                errRequired: '請完整填寫「姓名」、「手機號碼」與「出生年月日或身分證後四碼」。',
+                modalCancelTitle: '確認取消掛號？',
+                modalBtnKeep: '保留預約',
+                modalBtnConfirm: '確定取消並釋出名額',
+                statusMorning: '目前門診：早診看診中 (08:30–12:00)',
+                statusAfternoon: '目前門診：午診看診中 (14:00–17:30)',
+                statusEvening: '目前門診：晚診看診中 (18:30–21:30)',
+                statusClosed: '目前時段：休診中（開放網路預約掛號）',
+                footerCopyright: '© AAA診所 AAA Clinic • 網路預約掛號系統',
+                footerSetupLink: '診所後台連線設定',
+                setupModalTitle: '診所端 Google Sheets & 日曆即時同步設定',
+                setupModalDesc: '此設定僅供診所管理員使用。綁定 Google Apps Script Web App 網址後，病患每次送出掛號或取消預約時，系統都會在背景即時寫入「AAA診所掛號紀錄」Google 試算表，並自動建立／取消診所的 Google 日曆行程。',
+                setupUrlLabel: 'Google Apps Script Web App 網址 (Deployment URL)',
+                setupBtnSave: '儲存連線網址',
+                setupBtnTest: '發送測試掛號至 Sheets',
+                setupBtnPull: '立即同步雲端名額',
+                setupCodeHeading: '步驟說明：請將下方程式碼貼入 Google 試算表的「擴充功能 → Apps Script」',
+                setupBtnCopyCode: '複製完整 Code.gs 程式碼',
+                setupStep1: '開啟一個新的 Google 試算表，點選上方選單「擴充功能」→「Apps Script」。',
+                setupStep2: '清空預設內容並貼上複製的程式碼，點擊「部署」→「新增部署作業」→ 類型選「網頁應用程式」。',
+                setupStep3: '執行身分選「我」，誰可以存取選「所有人」，完成授權後複製網頁應用程式網址貼回上方欄位即可。'
+            },
+            en: {
+                nhiBadge: 'NHI Contracted Community Clinic',
+                clinicName: 'AAA Clinic',
+                clinicDepts: 'Family Medicine ・ Pediatrics ・ ENT',
+                navBook: '1. Book Appointment (網路掛號)',
+                navManage: '2. Check / Cancel Booking (查詢/取消)',
+                step1Title: 'Select Date & Session',
+                sundayClosedNote: 'Closed on Sundays',
+                labelVisitDate: 'Appointment Date',
+                btnToday: 'Today',
+                btnTomorrow: 'Tomorrow',
+                btnDayAfter: 'Day After',
+                sundayHolidayMsg: 'Closed on Sundays: AAA Clinic is closed all day on Sundays. Please select Monday to Saturday.',
+                labelSession: 'Clinic Session',
+                step2Title: 'Select Department & Doctor',
+                quotaRuleNote: 'Online quota: 12 slots / session',
+                deptAll: 'All Departments',
+                deptFamily: 'Family Medicine',
+                deptPediatrics: 'Pediatrics',
+                deptEnt: 'ENT',
+                step3Title: 'Symptoms Checklist (Optional, Multi-select)',
+                optionalLabel: 'For doctor reference',
+                step4Title: 'Patient Information',
+                slipPreviewTag: 'Summary',
+                sumDate: 'Date & Session',
+                sumDoctor: 'Department & Doctor',
+                sumQueue: 'Est. Queue & Check-in',
+                sumSymptoms: 'Symptoms',
+                fieldPatientName: 'Full Name *',
+                phPatientName: 'e.g., Chih-Ming Lin',
+                fieldPhone: 'Mobile Phone *',
+                phPhone: '0912-345-678',
+                fieldVerify: 'DOB or Last 4 ID Digits *',
+                phVerify: 'e.g., 5678 or 1992-05-14',
+                fieldVisitType: 'First Visit / Return Visit',
+                fieldNotes: 'Additional Notes or Drug Allergies (Optional)',
+                phNotes: 'e.g., Penicillin allergy, need medical certificate...',
+                btnConfirmReg: 'Confirm Appointment',
+                receiptHeading: 'Appointment Slip',
+                receiptBadge: 'CONFIRMED',
+                autoSyncStatusNote: '✓ Synced to AAA Clinic Desk. Please bring your NHI card before the estimated check-in time.',
+                btnAddGoogleCal: 'Add to Google Calendar',
+                btnDownloadIcs: 'Download Calendar (.ics)',
+                btnBookNext: 'Book Another Appointment',
+                manageHeading: 'Check / Cancel Booking',
+                manageDesc: 'Enter your Booking ID (e.g., AAA-2601) or Mobile Phone number to view your queue number. Cancel early if you cannot attend to release the slot.',
+                phSearchQuery: 'Enter Booking ID (AAA-2601) or Mobile Phone...',
+                btnSearchRecords: 'Search Booking',
+                quickDemoLabel: 'Quick-fill demo IDs:',
+                remainingTpl: '{rem} left / Max {max}',
+                estQueueTpl: 'Est. No. {q} • Check-in ~{time}',
+                fullBadge: 'Full',
+                visitFirst: 'First Visit',
+                visitReturn: 'Return Visit',
+                noneSelected: 'None selected',
+                btnCancelSlot: 'Cancel Appointment & Release Slot',
+                statusRegistered: 'Confirmed',
+                statusCancelled: 'Cancelled',
+                errSunday: 'Closed on Sundays. Please select a date from Monday to Saturday.',
+                errNoDoctor: 'Selected doctor is full for this session. Please choose another doctor or session.',
+                errRequired: 'Please fill in Full Name, Mobile Phone, and DOB / Last 4 ID Digits.',
+                modalCancelTitle: 'Confirm Cancellation?',
+                modalBtnKeep: 'Keep Appointment',
+                modalBtnConfirm: 'Confirm Cancel & Release Slot',
+                statusMorning: 'Live Status: Morning Clinic Open (08:30–12:00)',
+                statusAfternoon: 'Live Status: Afternoon Clinic Open (14:00–17:30)',
+                statusEvening: 'Live Status: Evening Clinic Open (18:30–21:30)',
+                statusClosed: 'Live Status: Between Sessions (Online Booking Open)',
+                footerCopyright: '© AAA Clinic • Online Appointment System',
+                footerSetupLink: 'Clinic Setup',
+                setupModalTitle: 'Clinic Google Sheets & Calendar Live Sync Setup',
+                setupModalDesc: 'For clinic owner use only. Once connected to your Google Apps Script Web App URL, every patient booking or cancellation silently updates the "AAA診所掛號紀錄" Google Sheet and creates/cancels the clinic Google Calendar event in real time.',
+                setupUrlLabel: 'Google Apps Script Web App URL (Deployment URL)',
+                setupBtnSave: 'Save Webhook URL',
+                setupBtnTest: 'Send Test Sync',
+                setupBtnPull: 'Pull Cloud Slot Counts',
+                setupCodeHeading: 'Instructions: Paste into Google Sheets → Extensions → Apps Script',
+                setupBtnCopyCode: 'Copy Code.gs Backend Script',
+                setupStep1: 'Open a Google Sheet, then click Extensions → Apps Script.',
+                setupStep2: 'Replace the editor content with the copied code, click Deploy → New deployment → Web app.',
+                setupStep3: 'Set Execute as "Me" and Who has access to "Anyone", authorize, and paste the Web App URL above.'
+            }
+        };
+
+        // =====================================================================
+        // 2. 門診時段、科別醫師與常見症狀資料
+        // =====================================================================
+        const CLINIC_SESSIONS = [
+            { id: 'morning', start: '08:30', end: '12:00', zh: '早診 Morning', en: 'Morning', range: '08:30–12:00' },
+            { id: 'afternoon', start: '14:00', end: '17:30', zh: '午診 Afternoon', en: 'Afternoon', range: '14:00–17:30' },
+            { id: 'evening', start: '18:30', end: '21:30', zh: '晚診 Evening', en: 'Evening', range: '18:30–21:30' }
+        ];
+
+        const DOCTORS = [
+            {
+                id: 'doc1',
+                deptKey: 'family',
+                deptZh: '家醫科',
+                deptEn: 'Family Medicine',
+                nameZh: '陳明德 院長',
+                nameEn: 'Dr. Ming-De Chen (Director)',
+                tagsZh: ['感冒發燒', '腸胃不適', '慢性病處方箋'],
+                tagsEn: ['Fever & Cold', 'GI Discomfort', 'Chronic Refills'],
+                quota: 12,
+                baseBooked: 3
+            },
+            {
+                id: 'doc2',
+                deptKey: 'pediatrics',
+                deptZh: '小兒科',
+                deptEn: 'Pediatrics',
+                nameZh: '張宇軒 主治醫師',
+                nameEn: 'Dr. Yu-Hsuan Chang (Attending)',
+                tagsZh: ['小兒發燒咳嗽', '過敏體質', '預防接種諮詢'],
+                tagsEn: ['Pediatric Fever', 'Allergies', 'Vaccination'],
+                quota: 12,
+                baseBooked: 2
+            },
+            {
+                id: 'doc3',
+                deptKey: 'ent',
+                deptZh: '耳鼻喉科',
+                deptEn: 'ENT',
+                nameZh: '林佳蓉 主治醫師',
+                nameEn: 'Dr. Chia-Jung Lin (Attending)',
+                tagsZh: ['咳嗽喉嚨痛', '過敏性鼻炎', '耳鳴眩暈'],
+                tagsEn: ['Sore Throat', 'Allergic Rhinitis', 'Tinnitus & Vertigo'],
+                quota: 12,
+                baseBooked: 4
+            },
+            {
+                id: 'doc4',
+                deptKey: 'family',
+                deptZh: '家醫科',
+                deptEn: 'Family Medicine',
+                nameZh: '吳佩珊 主治醫師',
+                nameEn: 'Dr. Pei-Shan Wu (Attending)',
+                tagsZh: ['一般健檢諮詢', '皮膚過敏癢', '三高控制'],
+                tagsEn: ['General Checkup', 'Skin Allergy', 'Metabolic Care'],
+                quota: 12,
+                baseBooked: 2
+            }
+        ];
+
+        const SYMPTOM_OPTIONS = [
+            { id: 'sym1', zh: '感冒發燒', en: 'Cold & Fever' },
+            { id: 'sym2', zh: '咳嗽喉嚨痛', en: 'Cough & Sore Throat' },
+            { id: 'sym3', zh: '腸胃不適', en: 'Stomach / GI Discomfort' },
+            { id: 'sym4', zh: '過敏皮膚癢', en: 'Allergy & Itchy Skin' },
+            { id: 'sym5', zh: '慢性病處方箋', en: 'Chronic Disease Refill' },
+            { id: 'sym6', zh: '一般健檢諮詢', en: 'General Health Checkup' }
+        ];
+
+        // =====================================================================
+        // 3. 日期計算與示範資料初始化
+        // =====================================================================
+        function getDateStr(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function isSundayDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.getDay() === 0;
+        }
+
+        function getInitialDefaultDate() {
+            const today = getDateStr(0);
+            return isSundayDate(today) ? getDateStr(1) : today;
+        }
+
+        function updateLiveClinicStatus() {
+            const now = new Date();
+            const isSun = now.getDay() === 0;
+            const mins = now.getHours() * 60 + now.getMinutes();
+            let key = 'statusClosed';
+
+            if (!isSun) {
+                if (mins >= 8 * 60 + 30 && mins < 12 * 60) {
+                    key = 'statusMorning';
+                } else if (mins >= 14 * 60 && mins < 17 * 60 + 30) {
+                    key = 'statusAfternoon';
+                } else if (mins >= 18 * 60 + 30 && mins < 21 * 60 + 30) {
+                    key = 'statusEvening';
+                }
+            }
+            document.getElementById('liveClinicStatusText').textContent = I18N[currentLang][key];
+        }
+
+        const INITIAL_REGISTRATIONS = [
+            {
+                regId: 'AAA-2601',
+                date: getInitialDefaultDate(),
+                sessionId: 'morning',
+                doctorId: 'doc1',
+                queueNumber: 4,
+                patientName: '王雅婷',
+                phone: '0912-345-678',
+                verifyCode: '8412',
+                visitType: 'return',
+                symptomIds: ['sym1', 'sym2'],
+                notes: '喉嚨痛兩天，無藥物過敏',
+                status: 'REGISTERED'
+            },
+            {
+                regId: 'AAA-2602',
+                date: getInitialDefaultDate(),
+                sessionId: 'evening',
+                doctorId: 'doc3',
+                queueNumber: 5,
+                patientName: 'David Chen',
+                phone: '0988-776-543',
+                verifyCode: '1988-11-03',
+                visitType: 'first',
+                symptomIds: ['sym4'],
+                notes: 'Allergic rhinitis follow-up',
+                status: 'REGISTERED'
+            }
+        ];
+
+        let appState = {
+            date: getInitialDefaultDate(),
+            sessionId: 'morning',
+            deptFilter: 'all',
+            doctorId: 'doc1',
+            selectedSymptoms: [],
+            visitType: 'return',
+            records: [],
+            remoteSlotCounts: {} // 儲存從 Google Sheets 讀取的匿名各診已掛號人數（不暴露病患個資）
+        };
+
+        function loadRecords() {
+            const saved = localStorage.getItem('aaa_clinic_bookings_v1');
+            if (saved) {
+                try {
+                    appState.records = JSON.parse(saved);
+                } catch (e) {
+                    appState.records = [...INITIAL_REGISTRATIONS];
+                }
+            } else {
+                appState.records = [...INITIAL_REGISTRATIONS];
+                saveRecords();
+            }
+        }
+
+        function saveRecords() {
+            localStorage.setItem('aaa_clinic_bookings_v1', JSON.stringify(appState.records));
+        }
+
+        function getDoctorSlotInfo(dateStr, sessionId, doctorId) {
+            const doc = DOCTORS.find(d => d.id === doctorId);
+            const activeBookings = appState.records.filter(
+                r => r.status === 'REGISTERED' &&
+                     r.date === dateStr &&
+                     r.sessionId === sessionId &&
+                     r.doctorId === doctorId
+            );
+
+            // 若有連線 Google Sheets，則取本地紀錄與雲端匿名計數的較大值，確保跨裝置名額一致
+            const remoteKey = `${dateStr}|${sessionId}|${doctorId}`;
+            const remoteCount = appState.remoteSlotCounts[remoteKey] || 0;
+            const effectiveBookingsCount = Math.max(activeBookings.length, remoteCount);
+
+            const totalTaken = doc.baseBooked + effectiveBookingsCount;
+            const remaining = Math.max(0, doc.quota - totalTaken);
+
+            const usedQueues = activeBookings.map(b => b.queueNumber);
+            let nextQueue = doc.baseBooked + 1;
+            while (usedQueues.includes(nextQueue) || nextQueue <= doc.baseBooked + remoteCount) {
+                nextQueue++;
+            }
+            return { remaining, nextQueue, quota: doc.quota };
+        }
+
+        function estimateCheckInTime(sessionId, queueNumber) {
+            const session = CLINIC_SESSIONS.find(s => s.id === sessionId);
+            const [startH, startM] = session.start.split(':').map(Number);
+            // 每號約 15 分鐘門診節奏，第一號於開診時間報到
+            const offsetMinutes = Math.max(0, (queueNumber - 1) * 15);
+            const totalMinutes = startH * 60 + startM + offsetMinutes;
+            const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
+            const mm = String(totalMinutes % 60).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function maskPhone(phone) {
+            const digits = phone.replace(/\D/g, '');
+            if (digits.length === 10) {
+                return `${digits.slice(0, 4)}-***-${digits.slice(7)}`;
+            }
+            return phone;
+        }
+
+        // =====================================================================
+        // 4. UI 渲染邏輯
+        // =====================================================================
+        function renderDateAndSession() {
+            const todayStr = getDateStr(0);
+            const tomorrowStr = getDateStr(1);
+            const dayAfterStr = getDateStr(2);
+
+            document.getElementById('todayLabel').textContent = todayStr.slice(5);
+            document.getElementById('tomorrowLabel').textContent = tomorrowStr.slice(5);
+            document.getElementById('dayAfterLabel').textContent = dayAfterStr.slice(5);
+
+            const dateInput = document.getElementById('visitDateInput');
+            dateInput.min = todayStr;
+            dateInput.value = appState.date;
+
+            const quickBtns = [
+                { el: document.getElementById('quickTodayBtn'), target: todayStr },
+                { el: document.getElementById('quickTomorrowBtn'), target: tomorrowStr },
+                { el: document.getElementById('quickDayAfterBtn'), target: dayAfterStr }
+            ];
+
+            quickBtns.forEach(item => {
+                const active = appState.date === item.target;
+                item.el.className = `py-2 px-2 rounded-md border text-xs cursor-pointer text-center transition-colors ${
+                    active
+                        ? 'border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold'
+                        : 'border-[var(--border-strong)] bg-white text-[var(--ink-secondary)] font-medium hover:bg-[var(--bg-subtle)]'
+                }`;
+            });
+
+            const isSun = isSundayDate(appState.date);
+            const holidayBox = document.getElementById('sundayHolidayAlert');
+            const sessionWrapper = document.getElementById('sessionSelectWrapper');
+
+            if (isSun) {
+                holidayBox.classList.remove('hidden');
+                sessionWrapper.classList.add('opacity-45', 'pointer-events-none');
+            } else {
+                holidayBox.classList.add('hidden');
+                sessionWrapper.classList.remove('opacity-45', 'pointer-events-none');
+            }
+
+            const sessionContainer = document.getElementById('sessionCards');
+            sessionContainer.innerHTML = '';
+
+            CLINIC_SESSIONS.forEach(s => {
+                const selected = appState.sessionId === s.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    appState.sessionId = s.id;
+                    ensureValidDoctor();
+                    renderAll();
+                };
+                btn.className = `p-3 rounded-md border text-left cursor-pointer transition-colors ${
+                    selected
+                        ? 'border-2 border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)]'
+                        : 'border-[var(--border-line)] bg-white hover:border-[var(--border-strong)]'
+                }`;
+                btn.innerHTML = `
+                    <div class="text-xs font-bold ${selected ? 'text-[var(--clinic-teal)]' : 'text-[var(--ink-primary)]'}">
+                        ${currentLang === 'zh' ? s.zh : s.en}
+                    </div>
+                    <div class="text-xs text-[var(--ink-secondary)] mt-1">${s.range}</div>
+                `;
+                sessionContainer.appendChild(btn);
+            });
+        }
+
+        function ensureValidDoctor() {
+            const filteredDocs = appState.deptFilter === 'all'
+                ? DOCTORS
+                : DOCTORS.filter(d => d.deptKey === appState.deptFilter);
+
+            const currentDoc = filteredDocs.find(d => d.id === appState.doctorId);
+            if (currentDoc && getDoctorSlotInfo(appState.date, appState.sessionId, currentDoc.id).remaining > 0) {
+                return;
+            }
+            const available = filteredDocs.find(d => getDoctorSlotInfo(appState.date, appState.sessionId, d.id).remaining > 0);
+            appState.doctorId = available ? available.id : null;
+        }
+
+        function renderDeptFilterTabs() {
+            const container = document.getElementById('deptFilterTabs');
+            container.innerHTML = '';
+
+            const depts = [
+                { key: 'all', label: I18N[currentLang].deptAll },
+                { key: 'family', label: I18N[currentLang].deptFamily },
+                { key: 'pediatrics', label: I18N[currentLang].deptPediatrics },
+                { key: 'ent', label: I18N[currentLang].deptEnt }
+            ];
+
+            depts.forEach(d => {
+                const active = appState.deptFilter === d.key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    appState.deptFilter = d.key;
+                    ensureValidDoctor();
+                    renderAll();
+                };
+                btn.className = `px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                        ? 'bg-[var(--clinic-teal)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`;
+                btn.textContent = d.label;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderDoctors() {
+            renderDeptFilterTabs();
+            const container = document.getElementById('doctorCards');
+            container.innerHTML = '';
+            const isSun = isSundayDate(appState.date);
+
+            const list = appState.deptFilter === 'all'
+                ? DOCTORS
+                : DOCTORS.filter(d => d.deptKey === appState.deptFilter);
+
+            list.forEach(doc => {
+                const slotInfo = getDoctorSlotInfo(appState.date, appState.sessionId, doc.id);
+                const isFull = slotInfo.remaining <= 0 || isSun;
+                const isSelected = !isFull && appState.doctorId === doc.id;
+                const estTime = estimateCheckInTime(appState.sessionId, slotInfo.nextQueue);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = isFull;
+                btn.onclick = () => {
+                    appState.doctorId = doc.id;
+                    renderAll();
+                };
+
+                btn.className = `w-full p-3.5 rounded-md border text-left transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isSelected
+                        ? 'border-2 border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)]'
+                        : isFull
+                        ? 'border-[var(--border-line)] bg-[var(--bg-subtle)] opacity-60 cursor-not-allowed'
+                        : 'border-[var(--border-line)] bg-white hover:border-[var(--border-strong)] cursor-pointer'
+                }`;
+
+                const tags = currentLang === 'zh' ? doc.tagsZh : doc.tagsEn;
+                const tagsHtml = tags.map(t => `<span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] text-[11px]">${t}</span>`).join(' ');
+
+                const remainingText = I18N[currentLang].remainingTpl
+                    .replace('{rem}', slotInfo.remaining)
+                    .replace('{max}', doc.quota);
+
+                const estQueueText = I18N[currentLang].estQueueTpl
+                    .replace('{q}', slotInfo.nextQueue)
+                    .replace('{time}', estTime);
+
+                const rightStatusHtml = isFull
+                    ? `<span class="px-2.5 py-1 rounded bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] border border-[var(--alert-coral)] text-xs font-bold">${I18N[currentLang].fullBadge}</span>`
+                    : `<div class="sm:text-right space-y-1">
+                        <span class="inline-block px-2.5 py-0.5 rounded bg-white border border-[var(--border-strong)] text-xs font-semibold text-[var(--clinic-teal)]">
+                            ${remainingText}
+                        </span>
+                        <div class="text-[11px] font-medium text-[var(--ink-secondary)]">${estQueueText}</div>
+                       </div>`;
+
+                btn.innerHTML = `
+                    <div class="space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)]">
+                                ${currentLang === 'zh' ? doc.deptZh : doc.deptEn}
+                            </span>
+                            <span class="text-sm font-bold text-[var(--ink-primary)]">
+                                ${currentLang === 'zh' ? doc.nameZh : doc.nameEn}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">${tagsHtml}</div>
+                    </div>
+                    <div class="shrink-0 self-start sm:self-center">
+                        ${rightStatusHtml}
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderSymptoms() {
+            const container = document.getElementById('symptomTags');
+            container.innerHTML = '';
+
+            SYMPTOM_OPTIONS.forEach(sym => {
+                const active = appState.selectedSymptoms.includes(sym.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    if (active) {
+                        appState.selectedSymptoms = appState.selectedSymptoms.filter(id => id !== sym.id);
+                    } else {
+                        appState.selectedSymptoms.push(sym.id);
+                    }
+                    renderSymptoms();
+                    updateSummarySlip();
+                };
+
+                btn.className = `px-3 py-1.5 rounded-full border text-xs font-medium cursor-pointer transition-colors ${
+                    active
+                        ? 'border-[var(--clinic-teal)] bg-[var(--clinic-teal)] text-white'
+                        : 'border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
+                }`;
+                btn.textContent = (active ? '✓ ' : '+ ') + (currentLang === 'zh' ? sym.zh : sym.en);
+                container.appendChild(btn);
+            });
+        }
+
+        function renderVisitTypes() {
+            const container = document.getElementById('visitTypeGroup');
+            container.innerHTML = '';
+
+            const types = [
+                { id: 'first', label: I18N[currentLang].visitFirst },
+                { id: 'return', label: I18N[currentLang].visitReturn }
+            ];
+
+            types.forEach(t => {
+                const active = appState.visitType === t.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    appState.visitType = t.id;
+                    renderVisitTypes();
+                };
+                btn.className = `py-2 px-3 rounded-md border text-xs font-medium cursor-pointer transition-colors ${
+                    active
+                        ? 'border-2 border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold'
+                        : 'border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]'
+                }`;
+                btn.textContent = t.label;
+                container.appendChild(btn);
+            });
+        }
+
+        function updateSummarySlip() {
+            const session = CLINIC_SESSIONS.find(s => s.id === appState.sessionId);
+            const isSun = isSundayDate(appState.date);
+
+            document.getElementById('summaryDateSession').textContent =
+                `${appState.date} (${currentLang === 'zh' ? session.zh.split(' ')[0] : session.en} ${session.range})`;
+
+            if (isSun || !appState.doctorId) {
+                document.getElementById('summaryDoctor').innerHTML =
+                    `<span class="text-[var(--alert-coral)]">${isSun ? I18N[currentLang].sundayClosedNote : I18N[currentLang].fullBadge}</span>`;
+                document.getElementById('summaryNextQueue').textContent = '--';
+            } else {
+                const doc = DOCTORS.find(d => d.id === appState.doctorId);
+                const slotInfo = getDoctorSlotInfo(appState.date, appState.sessionId, doc.id);
+                const estTime = estimateCheckInTime(appState.sessionId, slotInfo.nextQueue);
+
+                document.getElementById('summaryDoctor').textContent =
+                    currentLang === 'zh' ? `${doc.deptZh} — ${doc.nameZh}` : `${doc.deptEn} — ${doc.nameEn}`;
+                document.getElementById('summaryNextQueue').textContent =
+                    I18N[currentLang].estQueueTpl.replace('{q}', slotInfo.nextQueue).replace('{time}', estTime);
+            }
+
+            if (appState.selectedSymptoms.length === 0) {
+                document.getElementById('summarySymptoms').textContent = I18N[currentLang].noneSelected;
+            } else {
+                const labels = appState.selectedSymptoms.map(id => {
+                    const found = SYMPTOM_OPTIONS.find(s => s.id === id);
+                    return currentLang === 'zh' ? found.zh : found.en;
+                });
+                document.getElementById('summarySymptoms').textContent = labels.join('、');
+            }
+        }
+
+        function renderAll() {
+            updateLiveClinicStatus();
+            renderDateAndSession();
+            renderDoctors();
+            renderSymptoms();
+            renderVisitTypes();
+            updateSummarySlip();
+        }
+
+        // =====================================================================
+        // 5. 送出掛號表單與網路掛號憑證產生
+        // =====================================================================
+        function submitRegistration(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('formValidationError');
+            errBox.classList.add('hidden');
+
+            if (isSundayDate(appState.date)) {
+                errBox.textContent = I18N[currentLang].errSunday;
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            if (!appState.doctorId) {
+                errBox.textContent = I18N[currentLang].errNoDoctor;
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const patientName = document.getElementById('patientName').value.trim();
+            const phone = document.getElementById('patientPhone').value.trim();
+            const verifyCode = document.getElementById('patientVerify').value.trim();
+            const notes = document.getElementById('patientNotes').value.trim();
+
+            if (!patientName || !phone || !verifyCode) {
+                errBox.textContent = I18N[currentLang].errRequired;
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const slotInfo = getDoctorSlotInfo(appState.date, appState.sessionId, appState.doctorId);
+            if (slotInfo.remaining <= 0) {
+                errBox.textContent = I18N[currentLang].errNoDoctor;
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const nextIndex = appState.records.length + 1;
+            const regId = `AAA-${2600 + nextIndex}`;
+
+            const newRecord = {
+                regId,
+                date: appState.date,
+                sessionId: appState.sessionId,
+                doctorId: appState.doctorId,
+                queueNumber: slotInfo.nextQueue,
+                patientName,
+                phone,
+                verifyCode,
+                visitType: appState.visitType,
+                symptomIds: [...appState.selectedSymptoms],
+                notes: notes || '',
+                status: 'REGISTERED'
+            };
+
+            appState.records.unshift(newRecord);
+            saveRecords();
+
+            // 背景靜默寫入診所端 Google Sheets 與 Google 日曆
+            syncBookingToClinicCloud('create', newRecord);
+
+            document.getElementById('registrationForm').reset();
+            appState.selectedSymptoms = [];
+            ensureValidDoctor();
+            renderAll();
+
+            displayReceiptSlip(newRecord);
+            showToast(
+                currentLang === 'zh'
+                    ? `掛號成功！您的掛號單號為 ${regId}，預計看診第 ${newRecord.queueNumber} 號。`
+                    : `Appointment Confirmed! Booking ID: ${regId}, Queue No. ${newRecord.queueNumber}.`
+            );
+        }
+
+        function buildGoogleCalendarLink(rec) {
+            const doc = DOCTORS.find(d => d.id === rec.doctorId);
+            const session = CLINIC_SESSIONS.find(s => s.id === rec.sessionId);
+            const estTime = estimateCheckInTime(rec.sessionId, rec.queueNumber);
+
+            const cleanDate = rec.date.replace(/-/g, '');
+            const startClean = session.start.replace(':', '') + '00';
+            const endClean = session.end.replace(':', '') + '00';
+
+            const title = currentLang === 'zh'
+                ? encodeURIComponent(`AAA診所 看診提醒｜${doc.deptZh} ${doc.nameZh} (第 ${rec.queueNumber} 號)`)
+                : encodeURIComponent(`AAA Clinic Appointment | ${doc.deptEn} ${doc.nameEn} (No. ${rec.queueNumber})`);
+
+            const details = currentLang === 'zh'
+                ? encodeURIComponent(
+                    `掛號單號：${rec.regId}\n` +
+                    `就診診所：AAA診所\n` +
+                    `看診科別與醫師：${doc.deptZh} — ${doc.nameZh}\n` +
+                    `看診序號：第 ${rec.queueNumber} 號（建議 ${estTime} 前至櫃台報到）\n` +
+                    `就診人：${rec.patientName}`
+                  )
+                : encodeURIComponent(
+                    `Booking ID: ${rec.regId}\n` +
+                    `Clinic: AAA Clinic\n` +
+                    `Department & Doctor: ${doc.deptEn} — ${doc.nameEn}\n` +
+                    `Queue No.: ${rec.queueNumber} (Est. check-in ~${estTime})\n` +
+                    `Patient: ${rec.patientName}`
+                  );
+
+            const location = encodeURIComponent(currentLang === 'zh' ? 'AAA診所' : 'AAA Clinic');
+
+            return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${cleanDate}T${startClean}/${cleanDate}T${endClean}&details=${details}&location=${location}`;
+        }
+
+        function downloadIcsFile(rec) {
+            const doc = DOCTORS.find(d => d.id === rec.doctorId);
+            const session = CLINIC_SESSIONS.find(s => s.id === rec.sessionId);
+            const estTime = estimateCheckInTime(rec.sessionId, rec.queueNumber);
+            const cleanDate = rec.date.replace(/-/g, '');
+            const startClean = session.start.replace(':', '') + '00';
+            const endClean = session.end.replace(':', '') + '00';
+
+            const summary = currentLang === 'zh'
+                ? `AAA診所 - ${doc.deptZh} ${doc.nameZh} (第 ${rec.queueNumber} 號)`
+                : `AAA Clinic - ${doc.deptEn} ${doc.nameEn} (No. ${rec.queueNumber})`;
+
+            const desc = currentLang === 'zh'
+                ? `掛號單號: ${rec.regId} / 就診人: ${rec.patientName} / 建議報到時間: ${estTime}`
+                : `Booking ID: ${rec.regId} / Patient: ${rec.patientName} / Est. Check-in: ${estTime}`;
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//AAA Clinic//Online Registration//TW',
+                'BEGIN:VEVENT',
+                `UID:${rec.regId}@aaaclinic.tw`,
+                `DTSTAMP:${cleanDate}T080000Z`,
+                `DTSTART:${cleanDate}T${startClean}`,
+                `DTEND:${cleanDate}T${endClean}`,
+                `SUMMARY:${summary}`,
+                `DESCRIPTION:${desc}`,
+                `LOCATION:${currentLang === 'zh' ? 'AAA診所' : 'AAA Clinic'}`,
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${rec.regId}_AAA_Clinic.ics`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function displayReceiptSlip(rec) {
+            const doc = DOCTORS.find(d => d.id === rec.doctorId);
+            const session = CLINIC_SESSIONS.find(s => s.id === rec.sessionId);
+            const estTime = estimateCheckInTime(rec.sessionId, rec.queueNumber);
+
+            const symText = rec.symptomIds.length > 0
+                ? rec.symptomIds.map(id => {
+                    const s = SYMPTOM_OPTIONS.find(x => x.id === id);
+                    return currentLang === 'zh' ? s.zh : s.en;
+                }).join('、')
+                : I18N[currentLang].noneSelected;
+
+            const visitLabel = rec.visitType === 'first'
+                ? I18N[currentLang].visitFirst
+                : I18N[currentLang].visitReturn;
+
+            const detailsBox = document.getElementById('receiptDetails');
+            detailsBox.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '掛號單號' : 'Booking ID'}</span>
+                    <strong class="text-sm text-[var(--ink-primary)]">${rec.regId}</strong>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '就診診所' : 'Clinic'}</span>
+                    <strong class="text-[var(--ink-primary)]">${currentLang === 'zh' ? 'AAA診所' : 'AAA Clinic'}</strong>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '看診序號與報到時間' : 'Queue & Check-in'}</span>
+                    <strong class="text-sm text-[var(--clinic-teal)]">
+                        ${currentLang === 'zh' ? `第 ${rec.queueNumber} 號（建議 ${estTime} 報到）` : `No. ${rec.queueNumber} (Est. ${estTime})`}
+                    </strong>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '就診日期與時段' : 'Date & Session'}</span>
+                    <span class="font-medium">${rec.date} / ${currentLang === 'zh' ? session.zh.split(' ')[0] : session.en} (${session.range})</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '科別與醫師' : 'Department & Doctor'}</span>
+                    <span class="font-bold">${currentLang === 'zh' ? `${doc.deptZh} — ${doc.nameZh}` : `${doc.deptEn} — ${doc.nameEn}`}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '就診人 / 聯絡手機' : 'Patient / Phone'}</span>
+                    <span>${rec.patientName} (${maskPhone(rec.phone)}) • ${visitLabel}</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="text-[var(--ink-secondary)] shrink-0">${currentLang === 'zh' ? '就診症狀' : 'Symptoms'}</span>
+                    <span class="text-right">${symText}</span>
+                </div>
+            `;
+
+            document.getElementById('receiptGcalBtn').href = buildGoogleCalendarLink(rec);
+            document.getElementById('receiptIcsBtn').onclick = () => downloadIcsFile(rec);
+
+            const card = document.getElementById('receiptCard');
+            card.classList.remove('hidden');
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function resetForNextPatient() {
+            document.getElementById('receiptCard').classList.add('hidden');
+            document.getElementById('patientName').focus();
+        }
+
+        // =====================================================================
+        // 6. 查詢 / 取消掛號與釋出名額
+        // =====================================================================
+        function renderQuickRegPills() {
+            const container = document.getElementById('activeRegPills');
+            container.innerHTML = '';
+            appState.records.forEach(r => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    document.getElementById('searchQueryInput').value = r.regId;
+                    executeSearch();
+                };
+                btn.className = 'px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-[var(--clinic-teal-light)] text-[var(--ink-primary)] cursor-pointer font-medium';
+                btn.textContent = `${r.regId} (${r.patientName})`;
+                container.appendChild(btn);
+            });
+        }
+
+        function executeSearch() {
+            const query = document.getElementById('searchQueryInput').value.trim().toLowerCase();
+            const container = document.getElementById('searchResultList');
+            container.innerHTML = '';
+
+            if (!query) {
+                container.innerHTML = `<p class="text-xs text-[var(--ink-secondary)]">${currentLang === 'zh' ? '請輸入掛號單號或手機號碼進行查詢。' : 'Please enter a Booking ID or mobile phone number.'}</p>`;
+                return;
+            }
+
+            const matched = appState.records.filter(
+                r => r.regId.toLowerCase().includes(query) ||
+                     r.phone.replace(/-/g, '').includes(query.replace(/-/g, '')) ||
+                     r.patientName.toLowerCase().includes(query)
+            );
+
+            if (matched.length === 0) {
+                container.innerHTML = `<div class="p-4 rounded-md border border-[var(--border-line)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-secondary)]">${currentLang === 'zh' ? '查無符合的掛號資料，請確認單號或手機號碼是否正確。' : 'No matching appointment records found.'}</div>`;
+                return;
+            }
+
+            matched.forEach(rec => {
+                const doc = DOCTORS.find(d => d.id === rec.doctorId);
+                const session = CLINIC_SESSIONS.find(s => s.id === rec.sessionId);
+                const estTime = estimateCheckInTime(rec.sessionId, rec.queueNumber);
+                const isCancelled = rec.status === 'CANCELLED';
+
+                const symText = rec.symptomIds.length > 0
+                    ? rec.symptomIds.map(id => {
+                        const s = SYMPTOM_OPTIONS.find(x => x.id === id);
+                        return currentLang === 'zh' ? s.zh : s.en;
+                    }).join('、')
+                    : I18N[currentLang].noneSelected;
+
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] space-y-2.5';
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-line)] pb-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-bold text-sm">${rec.regId}</span>
+                            <span class="text-xs text-[var(--ink-secondary)]">• ${currentLang === 'zh' ? 'AAA診所' : 'AAA Clinic'}</span>
+                            <span class="px-2 py-0.5 rounded text-xs font-bold ${
+                                isCancelled
+                                    ? 'bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] border border-[var(--alert-coral)]'
+                                    : 'bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] border border-[var(--clinic-teal)]'
+                            }">
+                                ${isCancelled ? I18N[currentLang].statusCancelled : I18N[currentLang].statusRegistered}
+                            </span>
+                        </div>
+                        <span class="text-xs font-bold text-[var(--clinic-teal)]">
+                            ${currentLang === 'zh' ? `看診序號：第 ${rec.queueNumber} 號 (約 ${estTime} 報到)` : `Queue No. ${rec.queueNumber} (Est. ${estTime})`}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                        <div><span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '日期時段：' : 'Date & Session: '}</span><strong>${rec.date} (${currentLang === 'zh' ? session.zh.split(' ')[0] : session.en} ${session.range})</strong></div>
+                        <div><span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '科別醫師：' : 'Doctor: '}</span><strong>${currentLang === 'zh' ? `${doc.deptZh} — ${doc.nameZh}` : `${doc.deptEn} — ${doc.nameEn}`}</strong></div>
+                        <div><span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '就診人：' : 'Patient: '}</span><span>${rec.patientName} (${maskPhone(rec.phone)})</span></div>
+                        <div><span class="text-[var(--ink-secondary)]">${currentLang === 'zh' ? '就診症狀：' : 'Symptoms: '}</span><span>${symText}</span></div>
+                    </div>
+
+                    ${!isCancelled ? `
+                        <div class="pt-2.5 border-t border-[var(--border-line)] flex flex-wrap items-center justify-between gap-2">
+                            <a href="${buildGoogleCalendarLink(rec)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-[var(--clinic-teal)] underline">
+                                + ${I18N[currentLang].btnAddGoogleCal}
+                            </a>
+                            <button type="button" onclick="openCancelModal('${rec.regId}')" class="px-3.5 py-1.5 rounded-md bg-[var(--alert-coral)] text-white text-xs font-bold cursor-pointer hover:opacity-95">
+                                ${I18N[currentLang].btnCancelSlot}
+                            </button>
+                        </div>
+                    ` : ''}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function openCancelModal(regId) {
+            const target = appState.records.find(r => r.regId === regId);
+            if (!target) return;
+            const doc = DOCTORS.find(d => d.id === target.doctorId);
+
+            document.getElementById('modalCancelBody').textContent = currentLang === 'zh'
+                ? `您確定要取消「AAA診所」掛號單 ${target.regId}（${target.date} ${doc.deptZh} ${doc.nameZh}，第 ${target.queueNumber} 號）嗎？取消後名額將立即釋出給其他有需要的病患。`
+                : `Are you sure you want to cancel AAA Clinic appointment ${target.regId} (${target.date} ${doc.deptEn} ${doc.nameEn}, Queue No. ${target.queueNumber})? The slot will be released immediately.`;
+
+            document.getElementById('modalConfirmCancelBtn').onclick = () => {
+                confirmCancelRegistration(regId);
+            };
+            document.getElementById('cancelConfirmModal').classList.remove('hidden');
+        }
+
+        function closeCancelModal() {
+            document.getElementById('cancelConfirmModal').classList.add('hidden');
+        }
+
+        function confirmCancelRegistration(regId) {
+            const target = appState.records.find(r => r.regId === regId);
+            if (!target || target.status === 'CANCELLED') {
+                closeCancelModal();
+                return;
+            }
+
+            target.status = 'CANCELLED';
+            saveRecords();
+
+            // 背景靜默通知診所端 Google Sheets 與 Google 日曆標記取消
+            syncBookingToClinicCloud('cancel', target);
+
+            closeCancelModal();
+            ensureValidDoctor();
+            renderAll();
+            renderQuickRegPills();
+            executeSearch();
+
+            showToast(
+                currentLang === 'zh'
+                    ? `掛號單 ${regId} 已取消，該門診名額已立即釋出！`
+                    : `Appointment ${regId} cancelled. The slot has been released.`
+            );
+        }
+
+        // =====================================================================
+        // 7. 診所端 Google Sheets & Google 日曆背景即時同步模組
+        // =====================================================================
+        const APPS_SCRIPT_CODE_TEMPLATE = `/**
+ * AAA診所 網路掛號系統 — Google Sheets 與 Google 日曆即時同步後端 (Code.gs)
+ * 部署方式：擴充功能 -> Apps Script -> 貼上此程式碼 -> 部署為「網頁應用程式」（存取權限：所有人）
+ */
+const SHEET_NAME = 'AAA診所掛號紀錄';
+const HEADERS = [
+  '預約編號', '狀態', '看診日期', '門診時段', '科別', '醫師',
+  '看診序號', '預估報到', '病患姓名', '聯絡電話', '生日/驗證碼',
+  '症狀與備註', 'Google日曆事件ID', '建立/更新時間'
+];
+
+function getOrCreateSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(HEADERS);
+    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#E6F0ED');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const raw = e && e.postData ? e.postData.contents : '{}';
+    const data = JSON.parse(raw);
+    const sheet = getOrCreateSheet_();
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+
+    if (data.action === 'create') {
+      let eventId = '';
+      try {
+        const cal = CalendarApp.getDefaultCalendar();
+        const startDt = new Date(data.date + 'T' + data.sessionStart + ':00+08:00');
+        const endDt = new Date(data.date + 'T' + data.sessionEnd + ':00+08:00');
+        const title = '[AAA診所] ' + data.department + ' ' + data.doctorName + ' - 第' + data.queueNumber + '號 ' + data.patientName;
+        const desc = '預約編號：' + data.bookingId + '\\n' +
+                     '病患姓名：' + data.patientName + ' (' + data.visitTypeLabel + ')\\n' +
+                     '聯絡電話：' + data.phone + '\\n' +
+                     '生日/驗證碼：' + data.verifyCode + '\\n' +
+                     '預估報到：' + data.estCheckIn + '\\n' +
+                     '症狀與備註：' + data.symptomsAndNotes;
+        const ev = cal.createEvent(title, startDt, endDt, {
+          description: desc,
+          location: 'AAA診所'
+        });
+        eventId = ev.getId();
+      } catch (calErr) {
+        eventId = 'CAL_ERR: ' + calErr.message;
+      }
+
+      sheet.appendRow([
+        data.bookingId,
+        '已掛號 (Confirmed)',
+        data.date,
+        data.sessionLabel,
+        data.department,
+        data.doctorName,
+        data.queueNumber,
+        data.estCheckIn,
+        data.patientName,
+        "'" + data.phone,
+        "'" + data.verifyCode,
+        data.symptomsAndNotes,
+        eventId,
+        nowStr
+      ]);
+
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, bookingId: data.bookingId, eventId: eventId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (data.action === 'cancel') {
+      const rows = sheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(data.bookingId)) {
+          sheet.getRange(i + 1, 2).setValue('已取消 (Cancelled)');
+          sheet.getRange(i + 1, 14).setValue(nowStr);
+          const eventId = String(rows[i][12] || '');
+          if (eventId && !eventId.startsWith('CAL_ERR')) {
+            try {
+              const ev = CalendarApp.getDefaultCalendar().getEventById(eventId);
+              if (ev) ev.deleteEvent();
+            } catch (e2) {}
+          }
+          break;
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, cancelled: data.bookingId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown action' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 僅回傳匿名化的各時段已預約人數，供前端即時更新剩餘名額，不外露任何病患個資
+ */
+function doGet(e) {
+  try {
+    const sheet = getOrCreateSheet_();
+    const rows = sheet.getDataRange().getValues();
+    const counts = {};
+    for (let i = 1; i < rows.length; i++) {
+      const status = String(rows[i][1] || '');
+      if (status.indexOf('已掛號') !== -1) {
+        const dateVal = rows[i][2] instanceof Date
+          ? Utilities.formatDate(rows[i][2], 'Asia/Taipei', 'yyyy-MM-dd')
+          : String(rows[i][2]);
+        const sessionText = String(rows[i][3] || '');
+        const doctorText = String(rows[i][5] || '');
+        const key = dateVal + '|' + sessionText + '|' + doctorText;
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, counts: counts }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+        function buildClinicSyncPayload(action, rec) {
+            const doc = DOCTORS.find(d => d.id === rec.doctorId) || DOCTORS[0];
+            const session = CLINIC_SESSIONS.find(s => s.id === rec.sessionId) || CLINIC_SESSIONS[0];
+            const estTime = estimateCheckInTime(rec.sessionId, rec.queueNumber);
+
+            const symNames = (rec.symptomIds || []).map(id => {
+                const found = SYMPTOM_OPTIONS.find(s => s.id === id);
+                return found ? found.zh : id;
+            });
+            const combinedNotes = [
+                symNames.length > 0 ? `症狀：${symNames.join('、')}` : '',
+                rec.notes ? `備註：${rec.notes}` : ''
+            ].filter(Boolean).join(' ｜ ') || '無';
+
+            return {
+                action,
+                bookingId: rec.regId,
+                date: rec.date,
+                sessionId: rec.sessionId,
+                sessionLabel: `${session.zh.split(' ')[0]} (${session.range})`,
+                sessionStart: session.start,
+                sessionEnd: session.end,
+                doctorId: rec.doctorId,
+                department: doc.deptZh,
+                doctorName: doc.nameZh,
+                queueNumber: rec.queueNumber,
+                estCheckIn: estTime,
+                patientName: rec.patientName,
+                phone: rec.phone,
+                verifyCode: rec.verifyCode,
+                visitTypeLabel: rec.visitType === 'first' ? '初診' : '複診',
+                symptomsAndNotes: combinedNotes
+            };
+        }
+
+        async function syncBookingToClinicCloud(action, rec) {
+            const webhookUrl = getClinicWebhookUrl();
+            if (!webhookUrl) return false;
+
+            const payload = buildClinicSyncPayload(action, rec);
+            try {
+                await fetch(webhookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                return true;
+            } catch (err) {
+                console.warn('Clinic cloud sync skipped:', err);
+                return false;
+            }
+        }
+
+        async function syncRemoteSlotCounts(showFeedback = false) {
+            const webhookUrl = getClinicWebhookUrl();
+            if (!webhookUrl) {
+                if (showFeedback) {
+                    showToast(currentLang === 'zh' ? '尚未設定 Google Apps Script 連線網址。' : 'No Google Apps Script URL configured.');
+                }
+                return;
+            }
+            try {
+                const res = await fetch(webhookUrl, { method: 'GET' });
+                const json = await res.json();
+                if (json && json.ok && json.counts) {
+                    const mapped = {};
+                    Object.entries(json.counts).forEach(([rawKey, count]) => {
+                        const [dateStr, sessionLabel, doctorName] = rawKey.split('|');
+                        const matchedSession = CLINIC_SESSIONS.find(s => sessionLabel && sessionLabel.includes(s.zh.split(' ')[0]));
+                        const matchedDoc = DOCTORS.find(d => d.nameZh === doctorName);
+                        if (dateStr && matchedSession && matchedDoc) {
+                            mapped[`${dateStr}|${matchedSession.id}|${matchedDoc.id}`] = Number(count) || 0;
+                        }
+                    });
+                    appState.remoteSlotCounts = mapped;
+                    ensureValidDoctor();
+                    renderAll();
+                    if (showFeedback) {
+                        showToast(currentLang === 'zh' ? '已成功從 Google Sheets 同步最新門診剩餘名額！' : 'Synced latest slot counts from Google Sheets!');
+                    }
+                }
+            } catch (err) {
+                if (showFeedback) {
+                    showToast(currentLang === 'zh' ? '同步完成（已送出連線請求）。' : 'Sync check completed.');
+                }
+            }
+        }
+
+        function updateFooterSyncIndicator() {
+            const url = getClinicWebhookUrl();
+            const dot = document.getElementById('footerSyncIndicator');
+            const statusText = document.getElementById('setupConnectionStatus');
+            if (url) {
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-[var(--clinic-teal)] mr-1 align-middle';
+                if (statusText) {
+                    statusText.textContent = currentLang === 'zh'
+                        ? '● 已綁定雲端網址（病患掛號與取消將即時寫入 Google Sheets 與日曆）'
+                        : '● Connected (Bookings & cancellations sync live to Sheets & Calendar)';
+                    statusText.className = 'text-[11px] font-bold text-[var(--clinic-teal)]';
+                }
+            } else {
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-[var(--border-strong)] mr-1 align-middle';
+                if (statusText) {
+                    statusText.textContent = currentLang === 'zh'
+                        ? '○ 尚未綁定雲端網址（目前僅暫存於瀏覽器本機）'
+                        : '○ Not connected yet (Local browser storage mode)';
+                    statusText.className = 'text-[11px] font-medium text-[var(--ink-secondary)]';
+                }
+            }
+        }
+
+        function openClinicSetupModal() {
+            document.getElementById('clinicScriptUrlInput').value = getClinicWebhookUrl();
+            document.getElementById('appsScriptSourcePre').textContent = APPS_SCRIPT_CODE_TEMPLATE;
+            updateFooterSyncIndicator();
+            document.getElementById('clinicSetupModal').classList.remove('hidden');
+        }
+
+        function closeClinicSetupModal() {
+            document.getElementById('clinicSetupModal').classList.add('hidden');
+        }
+
+        function saveClinicScriptUrl() {
+            const val = document.getElementById('clinicScriptUrlInput').value.trim();
+            localStorage.setItem(CLINIC_URL_STORAGE_KEY, val);
+            updateFooterSyncIndicator();
+            if (val) {
+                syncRemoteSlotCounts(false);
+            }
+            showToast(
+                currentLang === 'zh'
+                    ? (val ? '已儲存診所 Google Sheets 連線網址！' : '已清除連線網址。')
+                    : (val ? 'Clinic Google Sheets Webhook URL saved!' : 'Webhook URL cleared.')
+            );
+        }
+
+        async function sendTestSyncRecord() {
+            const url = document.getElementById('clinicScriptUrlInput').value.trim();
+            if (!url) {
+                showToast(currentLang === 'zh' ? '請先貼上並儲存 Google Apps Script Web App 網址。' : 'Please enter your Google Apps Script URL first.');
+                return;
+            }
+            localStorage.setItem(CLINIC_URL_STORAGE_KEY, url);
+            updateFooterSyncIndicator();
+
+            const testRecord = {
+                regId: `AAA-TEST-${String(Math.floor(100 + Math.random() * 900))}`,
+                date: getInitialDefaultDate(),
+                sessionId: 'morning',
+                doctorId: 'doc1',
+                queueNumber: 1,
+                patientName: '測試病患 (連線驗證)',
+                phone: '0900-000-000',
+                verifyCode: '0000',
+                visitType: 'first',
+                symptomIds: ['sym6'],
+                notes: '診所後台連線測試紀錄，可直接於試算表刪除'
+            };
+
+            const ok = await syncBookingToClinicCloud('create', testRecord);
+            showToast(
+                ok
+                    ? (currentLang === 'zh'
+                        ? `已發送測試掛號 (${testRecord.regId})，請至您的 Google 試算表「AAA診所掛號紀錄」與 Google 日曆確認！`
+                        : `Test booking (${testRecord.regId}) sent! Check your Google Sheet & Calendar.`)
+                    : (currentLang === 'zh' ? '發送測試連線失敗，請檢查網址是否正確。' : 'Test sync failed. Please verify the URL.')
+            );
+        }
+
+        function copyAppsScriptCode() {
+            const textarea = document.createElement('textarea');
+            textarea.value = APPS_SCRIPT_CODE_TEMPLATE;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const btnLabel = document.getElementById('copyCodeBtnText');
+            const origText = btnLabel.textContent;
+            btnLabel.textContent = currentLang === 'zh' ? '✓ 已複製程式碼！' : '✓ Copied!';
+            setTimeout(() => {
+                btnLabel.textContent = origText;
+            }, 2000);
+        }
+
+        // =====================================================================
+        // 8. 分頁切換、語系切換與通知提示
+        // =====================================================================
+        function switchTab(tabName) {
+            const sectionBook = document.getElementById('sectionBook');
+            const sectionManage = document.getElementById('sectionManage');
+            const btnBook = document.getElementById('tabBtnBook');
+            const btnManage = document.getElementById('tabBtnManage');
+
+            if (tabName === 'book') {
+                sectionBook.classList.remove('hidden');
+                sectionManage.classList.add('hidden');
+                btnBook.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-bold bg-[var(--clinic-teal)] text-white cursor-pointer transition-colors';
+                btnManage.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors';
+            } else {
+                sectionBook.classList.add('hidden');
+                sectionManage.classList.remove('hidden');
+                btnManage.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-bold bg-[var(--clinic-teal)] text-white cursor-pointer transition-colors';
+                btnBook.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-medium bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors';
+                renderQuickRegPills();
+            }
+        }
+
+        function selectOffsetDate(offset) {
+            appState.date = getDateStr(offset);
+            if (!isSundayDate(appState.date)) {
+                ensureValidDoctor();
+            }
+            renderAll();
+        }
+
+        function handleDateChange() {
+            const val = document.getElementById('visitDateInput').value;
+            if (!val) return;
+            appState.date = val;
+            if (!isSundayDate(appState.date)) {
+                ensureValidDoctor();
+            }
+            renderAll();
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : 'en';
+            document.title = currentLang === 'zh' ? 'AAA診所｜網路掛號系統' : 'AAA Clinic | Online Registration';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (I18N[currentLang][key]) {
+                    el.textContent = I18N[currentLang][key];
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (I18N[currentLang][key]) {
+                    el.placeholder = I18N[currentLang][key];
+                }
+            });
+
+            renderAll();
+            renderQuickRegPills();
+            updateFooterSyncIndicator();
+            if (!document.getElementById('sectionManage').classList.contains('hidden')) {
+                executeSearch();
+            }
+        }
+
+        function showToast(message) {
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastBanner').classList.remove('hidden');
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+
+        // =====================================================================
+        // 8. 系統初始化
+        // =====================================================================
+        // 9. 系統初始化
+        // =====================================================================
+        window.onload = function () {
+            loadRecords();
+            ensureValidDoctor();
+            renderAll();
+            renderQuickRegPills();
+            updateFooterSyncIndicator();
+
+            // 若網址帶有 ?setup=1 則自動開啟診所後台連線設定視窗
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('setup') === '1') {
+                openClinicSetupModal();
+            }
+
+            // 背景同步 Google Sheets 上的最新門診名額（不外露個資）
+            if (getClinicWebhookUrl()) {
+                syncRemoteSlotCounts(false);
+            }
+        };
+    </script>
+</body>
+</html>
