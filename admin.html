@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAA診所｜後台管理與門診排班系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"Inter"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-canvas: #F7F8F6;
+            --bg-card: #FFFFFF;
+            --bg-subtle: #EFF3F0;
+            --border-line: #D8DDD8;
+            --border-strong: #9EB0A6;
+            --ink-primary: #1A2421;
+            --ink-secondary: #52615C;
+            --clinic-teal: #1F5C4D;
+            --clinic-teal-light: #E6F0ED;
+            --alert-coral: #B84A39;
+            --alert-coral-bg: #FDF3F1;
+            --warn-amber: #9A6700;
+            --warn-amber-bg: #FFF8E6;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--ink-primary);
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .clinic-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-line);
+            border-radius: 8px;
+        }
+
+        .clinic-input {
+            background-color: #FFFFFF;
+            border: 1px solid var(--border-strong);
+            border-radius: 6px;
+            color: var(--ink-primary);
+            transition: border-color 0.15s ease;
+        }
+
+        .clinic-input:focus {
+            outline: none;
+            border-color: var(--clinic-teal);
+            box-shadow: 0 0 0 2px rgba(31, 92, 77, 0.14);
+        }
+
+        .tabular-mono {
+            font-family: 'Inter', ui-monospace, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased">
+
+    <!-- =================================================================== -->
+    <!-- 1. 診所人員安全登入閘門 (Staff Secure Login Gate)                     -->
+    <!-- =================================================================== -->
+    <div id="loginGateScreen" class="min-h-screen flex flex-col justify-between p-4 sm:p-6">
+        <header class="max-w-md w-full mx-auto pt-4 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                <span class="w-2 h-2 rounded-full bg-[var(--clinic-teal)]"></span>
+                <span>AAA診所 • 醫護櫃檯管理系統</span>
+            </div>
+            <button type="button" onclick="toggleLanguage()" class="px-3 py-1.5 rounded-md border border-[var(--border-strong)] bg-white hover:bg-[var(--bg-subtle)] text-xs font-semibold cursor-pointer">
+                <span id="loginLangLabel">EN / 繁中</span>
+            </button>
+        </header>
+
+        <main class="max-w-md w-full mx-auto my-8">
+            <div class="clinic-card p-6 sm:p-7 space-y-5">
+                <div class="border-b border-[var(--border-line)] pb-4">
+                    <span class="inline-block px-2.5 py-0.5 rounded bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] text-[11px] font-bold tracking-wider uppercase mb-1.5">
+                        STAFF PORTAL • SECURE ACCESS
+                    </span>
+                    <h1 class="text-xl font-bold text-[var(--ink-primary)]" data-i18n="loginTitle">AAA診所 後台管理登入</h1>
+                    <p class="text-xs text-[var(--ink-secondary)] mt-1" data-i18n="loginSubtitle">
+                        僅限AAA診所醫護與櫃檯人員使用，登入後可即時檢視預約名冊與門診排班。
+                    </p>
+                </div>
+
+                <form id="staffLoginForm" onsubmit="handleStaffLogin(event)" class="space-y-4">
+                    <div>
+                        <label for="loginUserInput" class="block text-xs font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="labelStaffId">
+                            管理員帳號 (Staff ID)
+                        </label>
+                        <input type="text" id="loginUserInput" required autocomplete="username" placeholder="admin" class="clinic-input w-full px-3.5 py-2 text-sm">
+                    </div>
+
+                    <div>
+                        <label for="loginPassInput" class="block text-xs font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="labelPasscode">
+                            診所安全通行碼 (Clinic Passcode)
+                        </label>
+                        <input type="password" id="loginPassInput" required autocomplete="current-password" placeholder="••••••••" class="clinic-input w-full px-3.5 py-2 text-sm">
+                    </div>
+
+                    <!-- 選填：Google Apps Script Web App 網址綁定 -->
+                    <div class="pt-1">
+                        <button type="button" onclick="toggleLoginUrlDrawer()" class="text-xs text-[var(--clinic-teal)] font-medium underline decoration-dotted cursor-pointer">
+                            ⚙ <span data-i18n="toggleEndpointSetup">設定 Google Sheets 雲端連線網址（選填）</span>
+                        </button>
+                        <div id="loginUrlDrawer" class="hidden mt-2 p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-line)] space-y-1.5">
+                            <label for="loginWebhookInput" class="block text-[11px] font-semibold text-[var(--ink-secondary)]" data-i18n="labelWebhookUrl">
+                                Apps Script Web App URL (https://script.google.com/macros/s/.../exec)
+                            </label>
+                            <input type="url" id="loginWebhookInput" placeholder="https://script.google.com/macros/s/...../exec" class="clinic-input w-full px-2.5 py-1.5 text-xs font-mono">
+                        </div>
+                    </div>
+
+                    <div id="loginErrorBox" class="hidden p-2.5 rounded-md border border-[var(--alert-coral)] bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] text-xs font-medium"></div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-md bg-[var(--clinic-teal)] hover:opacity-95 text-white font-bold text-sm cursor-pointer transition-opacity">
+                        <span data-i18n="btnSignIn">安全登入後台 (Sign In)</span>
+                    </button>
+                </form>
+
+                <!-- 預設測試帳密提示框 -->
+                <div class="p-3 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-line)] flex items-center justify-between gap-2 text-xs">
+                    <div class="text-[var(--ink-secondary)]">
+                        <span data-i18n="demoHintPrefix">預設測試帳密：</span>
+                        <strong class="tabular-mono text-[var(--ink-primary)]">admin</strong> /
+                        <strong class="tabular-mono text-[var(--ink-primary)]">aaa2026</strong>
+                    </div>
+                    <button type="button" onclick="fillDemoCredentials()" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-white hover:bg-[var(--clinic-teal-light)] text-[11px] font-semibold text-[var(--clinic-teal)] cursor-pointer shrink-0">
+                        <span data-i18n="btnFillDemo">一鍵帶入</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="max-w-md w-full mx-auto pb-4 text-center text-[11px] text-[var(--ink-secondary)]">
+            © AAA診所 AAA Clinic • Staff Administration & Fault-Tolerant Registry
+        </footer>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 2. 後台主管理介面 (Admin Dashboard & Registry Portal)                 -->
+    <!-- =================================================================== -->
+    <div id="adminAppScreen" class="hidden pb-16">
+
+        <!-- 頂部導覽列 -->
+        <header class="bg-white border-b border-[var(--border-line)]">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 text-xs mb-1">
+                            <span id="connectionStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold">
+                                <span id="connectionStatusDot" class="w-1.5 h-1.5 rounded-full bg-[var(--clinic-teal)]"></span>
+                                <span id="connectionStatusText">雲端即時連線中</span>
+                            </span>
+                            <span id="diagnosticBadge" class="hidden px-2 py-0.5 rounded bg-[var(--warn-amber-bg)] text-[var(--warn-amber)] border border-[#E6C87A] font-medium">
+                                欄位自動映射修復
+                            </span>
+                            <span class="text-[var(--ink-secondary)]" id="lastSyncTimestamp">--</span>
+                        </div>
+                        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)]" data-i18n="adminHeaderTitle">
+                                AAA診所｜櫃檯與醫師後台管理系統
+                            </h1>
+                            <span class="text-xs font-semibold text-[var(--clinic-teal)] uppercase tracking-wider">
+                                AAA CLINIC STAFF CONSOLE
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- 右側操作工具列 -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="syncFromCloud(true)" class="px-3 py-1.5 rounded-md bg-[var(--clinic-teal)] hover:opacity-95 text-white text-xs font-bold cursor-pointer">
+                            ↻ <span data-i18n="btnSyncNow">立即同步 Sheets</span>
+                        </button>
+                        <button type="button" onclick="openWalkInModal()" class="px-3 py-1.5 rounded-md border border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] hover:opacity-90 text-[var(--clinic-teal)] text-xs font-bold cursor-pointer">
+                            + <span data-i18n="btnWalkIn">現場加掛</span>
+                        </button>
+                        <button type="button" onclick="openImportModal()" class="px-3 py-1.5 rounded-md border border-[var(--border-strong)] bg-white hover:bg-[var(--bg-subtle)] text-xs font-medium cursor-pointer">
+                            <span data-i18n="btnFaultImport">容錯匯入 (CSV/JSON)</span>
+                        </button>
+                        <button type="button" onclick="exportToCsv()" class="px-3 py-1.5 rounded-md border border-[var(--border-strong)] bg-white hover:bg-[var(--bg-subtle)] text-xs font-medium cursor-pointer">
+                            <span data-i18n="btnExportCsv">匯出 CSV</span>
+                        </button>
+                        <button type="button" onclick="openScriptSettingsModal()" class="px-3 py-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-[var(--clinic-teal-light)] text-xs font-medium cursor-pointer">
+                            ⚙ <span data-i18n="btnCloudConfig">連線與 Code.gs</span>
+                        </button>
+                        <button type="button" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-md border border-[var(--border-strong)] bg-white text-xs font-semibold cursor-pointer">
+                            EN / 繁中
+                        </button>
+                        <button type="button" onclick="logoutStaff()" class="px-2.5 py-1.5 rounded-md border border-[var(--alert-coral)] bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] text-xs font-bold cursor-pointer">
+                            <span data-i18n="btnLogout">登出鎖定</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 系統提示與容錯診斷橫幅 -->
+        <div id="adminToastBanner" class="hidden max-w-6xl mx-auto px-4 sm:px-6 mt-4">
+            <div class="p-3 rounded-md border border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] text-[var(--ink-primary)] text-xs sm:text-sm flex items-center justify-between gap-3">
+                <span id="adminToastText" class="font-medium"></span>
+                <button type="button" onclick="hideAdminToast()" class="px-2 py-0.5 rounded border border-[var(--border-strong)] bg-white text-xs cursor-pointer">✕</button>
+            </div>
+        </div>
+
+        <main class="max-w-6xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+
+            <!-- =============================================================== -->
+            <!-- A. 資料儀表板 (Data Dashboard - KPI + 診間與時段負載)              -->
+            <!-- =============================================================== -->
+            <section aria-label="Data Dashboard" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-[var(--ink-secondary)] uppercase tracking-wider" data-i18n="sectionDashboard">
+                        資料儀表板 • 門診即時概況 (Data Dashboard)
+                    </h2>
+                    <div class="flex items-center gap-2 text-xs">
+                        <label for="dashboardDateSelect" class="text-[var(--ink-secondary)] font-medium" data-i18n="labelStatsDate">統計基準日：</label>
+                        <input type="date" id="dashboardDateSelect" onchange="handleDashboardDateChange()" class="clinic-input px-2.5 py-1 text-xs tabular-mono">
+                    </div>
+                </div>
+
+                <!-- 4 張 KPI 摘要卡片 -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="clinic-card p-4">
+                        <div class="text-xs text-[var(--ink-secondary)] font-medium" data-i18n="kpiTotalToday">當日掛號總數</div>
+                        <div id="kpiTotalVal" class="text-2xl sm:text-3xl font-bold tabular-mono text-[var(--ink-primary)] mt-1">0</div>
+                        <div id="kpiTotalSub" class="text-[11px] text-[var(--ink-secondary)] mt-1">含網路預約與現場加掛</div>
+                    </div>
+
+                    <div class="clinic-card p-4">
+                        <div class="text-xs text-[var(--ink-secondary)] font-medium" data-i18n="kpiActiveValLabel">待看診 / 已報到</div>
+                        <div id="kpiActiveVal" class="text-2xl sm:text-3xl font-bold tabular-mono text-[var(--clinic-teal)] mt-1">0</div>
+                        <div id="kpiCheckedInSub" class="text-[11px] text-[var(--clinic-teal)] font-medium mt-1">已報到 0 位 • 已完診 0 位</div>
+                    </div>
+
+                    <div class="clinic-card p-4">
+                        <div class="text-xs text-[var(--ink-secondary)] font-medium" data-i18n="kpiCancelledLabel">已取消釋出</div>
+                        <div id="kpiCancelledVal" class="text-2xl sm:text-3xl font-bold tabular-mono text-[var(--alert-coral)] mt-1">0</div>
+                        <div class="text-[11px] text-[var(--ink-secondary)] mt-1" data-i18n="kpiCancelledSub">名額已自動回補開放</div>
+                    </div>
+
+                    <div class="clinic-card p-4">
+                        <div class="text-xs text-[var(--ink-secondary)] font-medium" data-i18n="kpiRemainingLabel">各診間剩餘總名額</div>
+                        <div id="kpiRemainingVal" class="text-2xl sm:text-3xl font-bold tabular-mono text-[var(--ink-primary)] mt-1">108</div>
+                        <div id="kpiRemainingSub" class="text-[11px] text-[var(--ink-secondary)] mt-1">當日 3 診間 × 3 時段總額 108 號</div>
+                    </div>
+                </div>
+
+                <!-- 診間醫師負荷 & 時段分布長條圖 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="clinic-card p-4 sm:p-5 lg:col-span-7 space-y-3">
+                        <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2">
+                            <h3 class="text-sm font-bold text-[var(--ink-primary)]" data-i18n="chartDoctorTitle">各科別與醫師預約負載（當日三時段合計）</h3>
+                            <span class="text-[11px] text-[var(--ink-secondary)]" data-i18n="chartDoctorQuota">每位醫師單日上限 36 號</span>
+                        </div>
+                        <div id="doctorBreakdownBars" class="space-y-3 pt-1"></div>
+                    </div>
+
+                    <div class="clinic-card p-4 sm:p-5 lg:col-span-5 space-y-3">
+                        <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2">
+                            <h3 class="text-sm font-bold text-[var(--ink-primary)]" data-i18n="chartSessionTitle">門診時段人數分布</h3>
+                            <span class="text-[11px] text-[var(--ink-secondary)]" data-i18n="chartSessionQuota">每時段上限 36 號</span>
+                        </div>
+                        <div id="sessionBreakdownBars" class="space-y-3 pt-1"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- B. 互動式預約列表 (Interactive Appointment List)                -->
+            <!-- =============================================================== -->
+            <section aria-label="Appointment List" class="clinic-card p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-line)] pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-[var(--ink-primary)]" data-i18n="listHeading">預約名冊與櫃檯叫號管理</h2>
+                        <p class="text-xs text-[var(--ink-secondary)] mt-0.5" data-i18n="listSubheading">
+                            支援即時搜尋、報到狀態切換與取消釋出，所有變更將同步寫回 Google 試算表與日曆。
+                        </p>
+                    </div>
+                    <div class="text-xs font-medium text-[var(--ink-secondary)]">
+                        <span data-i18n="showingCountPrefix">目前顯示：</span>
+                        <strong id="filteredCountLabel" class="tabular-mono text-[var(--ink-primary)]">0</strong>
+                        <span data-i18n="showingCountSuffix"> 筆預約</span>
+                    </div>
+                </div>
+
+                <!-- 搜尋與多維度篩選列 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                    <div class="lg:col-span-4">
+                        <input type="text" id="filterSearchInput" oninput="renderAppointmentTable()" placeholder="搜尋姓名、電話或單號 (AAA-XXXX)..." data-i18n-placeholder="phFilterSearch" class="clinic-input w-full px-3 py-2 text-xs">
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filterDateMode" onchange="handleDateFilterModeChange()" class="clinic-input w-full px-2.5 py-2 text-xs">
+                            <option value="selected" data-i18n="optDateSelected">依統計基準日</option>
+                            <option value="all" data-i18n="optDateAll">全部日期紀錄</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filterSessionSelect" onchange="renderAppointmentTable()" class="clinic-input w-full px-2.5 py-2 text-xs">
+                            <option value="all" data-i18n="optSessionAll">全部時段</option>
+                            <option value="morning" data-i18n="optSessionMorning">早診 (08:30–12:00)</option>
+                            <option value="afternoon" data-i18n="optSessionAfternoon">午診 (14:00–17:30)</option>
+                            <option value="evening" data-i18n="optSessionEvening">晚診 (18:30–21:30)</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filterDoctorSelect" onchange="renderAppointmentTable()" class="clinic-input w-full px-2.5 py-2 text-xs">
+                            <option value="all" data-i18n="optDoctorAll">全部醫師</option>
+                            <option value="doc1">家醫科 - 林志明醫師</option>
+                            <option value="doc2">內科/慢箋 - 陳雅婷醫師</option>
+                            <option value="doc3">小兒/耳鼻喉 - 王建國醫師</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filterStatusSelect" onchange="renderAppointmentTable()" class="clinic-input w-full px-2.5 py-2 text-xs">
+                            <option value="all" data-i18n="optStatusAll">全部狀態</option>
+                            <option value="REGISTERED" data-i18n="statusRegistered">已預約</option>
+                            <option value="CHECKED_IN" data-i18n="statusCheckedIn">已報到</option>
+                            <option value="COMPLETED" data-i18n="statusCompleted">已看診</option>
+                            <option value="CANCELLED" data-i18n="statusCancelled">已取消</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 預約資料表格 -->
+                <div class="overflow-x-auto border border-[var(--border-line)] rounded-md">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-[var(--bg-subtle)] border-b border-[var(--border-line)] text-[var(--ink-secondary)]">
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thRegId">預約編號</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thDateSession">日期 / 時段</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thDeptDoc">科別 / 醫師</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thQueue">序號 / 報到</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thPatient">病患資訊</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thSymptoms">症狀與備註</th>
+                                <th class="py-2.5 px-3 font-semibold" data-i18n="thStatus">狀態</th>
+                                <th class="py-2.5 px-3 font-semibold text-right" data-i18n="thActions">櫃檯操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="appointmentTableBody" class="divide-y divide-[var(--border-line)] bg-white"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 3. 現場加掛視窗 (Walk-in Registration Modal)                        -->
+    <!-- =================================================================== -->
+    <div id="walkInModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="clinic-card max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2.5">
+                <div>
+                    <span class="text-[11px] font-bold text-[var(--clinic-teal)] uppercase">COUNTER WALK-IN</span>
+                    <h3 class="text-base font-bold text-[var(--ink-primary)]" data-i18n="walkInTitle">櫃檯現場加掛登記</h3>
+                </div>
+                <button type="button" onclick="closeWalkInModal()" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-bold cursor-pointer">✕</button>
+            </div>
+
+            <form onsubmit="submitWalkIn(event)" class="space-y-3 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiDate">就診日期 *</label>
+                        <input type="date" id="wiDateInput" required class="clinic-input w-full px-3 py-2 text-xs tabular-mono">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiSession">門診時段 *</label>
+                        <select id="wiSessionSelect" class="clinic-input w-full px-3 py-2 text-xs">
+                            <option value="morning">早診 (08:30–12:00)</option>
+                            <option value="afternoon">午診 (14:00–17:30)</option>
+                            <option value="evening">晚診 (18:30–21:30)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiDoctor">看診科別與醫師 *</label>
+                    <select id="wiDoctorSelect" class="clinic-input w-full px-3 py-2 text-xs">
+                        <option value="doc1">家醫科 — 林志明醫師</option>
+                        <option value="doc2">內科/慢箋 — 陳雅婷醫師</option>
+                        <option value="doc3">小兒/耳鼻喉 — 王建國醫師</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiName">病患姓名 *</label>
+                        <input type="text" id="wiNameInput" required placeholder="例如：張美玲" class="clinic-input w-full px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiPhone">聯絡電話 *</label>
+                        <input type="tel" id="wiPhoneInput" required placeholder="0912-345-678" class="clinic-input w-full px-3 py-2 text-xs tabular-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiVerify">生日 / 身分證後四碼</label>
+                        <input type="text" id="wiVerifyInput" placeholder="例如：1985-04-12" class="clinic-input w-full px-3 py-2 text-xs tabular-mono">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiInitialStatus">初始狀態</label>
+                        <select id="wiStatusSelect" class="clinic-input w-full px-3 py-2 text-xs">
+                            <option value="CHECKED_IN" selected>現場已報到 (Checked In)</option>
+                            <option value="REGISTERED">已預約 (Registered)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-[var(--ink-secondary)] mb-1" data-i18n="wiNotes">主訴症狀與備註</label>
+                    <input type="text" id="wiNotesInput" placeholder="例如：現場初診、頭痛發燒" class="clinic-input w-full px-3 py-2 text-xs">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border-line)]">
+                    <button type="button" onclick="closeWalkInModal()" class="px-4 py-2 rounded-md border border-[var(--border-strong)] bg-white text-xs font-medium cursor-pointer">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-md bg-[var(--clinic-teal)] text-white text-xs font-bold cursor-pointer">確認加掛並寫入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 4. 智慧容錯匯入視窗 (Fault-Tolerant CSV / JSON Import Modal)        -->
+    <!-- =================================================================== -->
+    <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="clinic-card max-w-2xl w-full p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-2.5">
+                <div>
+                    <span class="text-[11px] font-bold text-[var(--clinic-teal)] uppercase">SMART FAULT-TOLERANT PARSER</span>
+                    <h3 class="text-base font-bold text-[var(--ink-primary)]" data-i18n="importTitle">貼上 CSV / TSV / JSON 智慧容錯匯入</h3>
+                </div>
+                <button type="button" onclick="closeImportModal()" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-bold cursor-pointer">✕</button>
+            </div>
+
+            <p class="text-xs text-[var(--ink-secondary)] leading-relaxed" data-i18n="importDesc">
+                可直接從 Google 試算表「AAA診所掛號紀錄」框選複製整段儲存格（含表頭或不含表頭皆可），或貼上 JSON 陣列。智慧容錯引擎會自動辨識中英文欄位、順序錯置、斜線日期（如 2026/12/1）與缺漏儲存格並自動修復。
+            </p>
+
+            <textarea id="faultTolerantInput" rows="7" placeholder="範例（可直接貼上試算表複製內容）：&#10;預約編號	狀態	看診日期	門診時段	科別	醫師	看診序號	預估報到	病患姓名	聯絡電話	生日/驗證碼	症狀與備註&#10;AAA-2615	已掛號	2026/12/01	早診	家醫科	林志明醫師	6	09:45	陳冠宇	0922-111-333	1990-08-12	咳嗽喉嚨痛" class="clinic-input w-full p-3 text-xs font-mono leading-relaxed"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="loadSampleDirtyData()" class="px-3 py-1.5 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-medium cursor-pointer hover:bg-[var(--clinic-teal-light)]">
+                    填入混亂格式測試資料（驗證容錯）
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeImportModal()" class="px-4 py-2 rounded-md border border-[var(--border-strong)] bg-white text-xs font-medium cursor-pointer">取消</button>
+                    <button type="button" onclick="runSmartImport()" class="px-4 py-2 rounded-md bg-[var(--clinic-teal)] text-white text-xs font-bold cursor-pointer">執行智慧容錯解析並合併</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 5. 雲端連線設定與升級版 Code.gs 視窗                                  -->
+    <!-- =================================================================== -->
+    <div id="scriptSettingsModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <div class="clinic-card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-line)] pb-3">
+                <div>
+                    <span class="text-[11px] font-bold text-[var(--clinic-teal)] uppercase">GOOGLE SHEETS & CALENDAR ENDPOINT</span>
+                    <h3 class="text-base sm:text-lg font-bold text-[var(--ink-primary)]">Google Apps Script 雙向同步設定與完整 Code.gs</h3>
+                </div>
+                <button type="button" onclick="closeScriptSettingsModal()" class="px-2.5 py-1 rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-xs font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-3.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-line)] space-y-2">
+                <label for="adminScriptUrlInput" class="block text-xs font-bold text-[var(--ink-primary)]">
+                    Google Apps Script Web App 網址 (與 index.html 共用同一組網址)
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="url" id="adminScriptUrlInput" placeholder="https://script.google.com/macros/s/...../exec" class="clinic-input flex-1 px-3 py-2 text-xs font-mono">
+                    <button type="button" onclick="saveAdminScriptUrl()" class="px-4 py-2 rounded-md bg-[var(--clinic-teal)] text-white text-xs font-bold cursor-pointer shrink-0">
+                        儲存並立即讀取
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-[var(--ink-primary)]">支援 admin.html 完整讀取與狀態更新的 Code.gs（包含 ?mode=records 與 updateStatus）</span>
+                    <button type="button" onclick="copyFullBackendCode()" class="px-3 py-1.5 rounded bg-[var(--ink-primary)] text-white text-xs font-bold cursor-pointer">
+                        <span id="copyFullCodeBtnText">複製完整 Code.gs</span>
+                    </button>
+                </div>
+                <p class="text-[11px] text-[var(--ink-secondary)]">
+                    若您先前部署的 Apps Script 僅回傳匿名名額統計，請將下方升級版程式碼貼回 Apps Script 並「管理部署作業 → 建立新版本」，後台即可即時讀取完整預約列表並在櫃檯按「報到 / 完診 / 取消」時同步回寫試算表。
+                </p>
+                <pre id="fullCodeGsPreview" class="p-3 rounded-md bg-[#1A2421] text-[#E6F0ED] text-[11px] font-mono overflow-x-auto max-h-56 leading-relaxed"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 0. 安全登入設定與雲端連線常數
+        // =====================================================================
+        const ADMIN_USER = "admin";
+        // 預設密碼 "aaa2026" 的 SHA-256 雜湊值（若修改密碼請同步更新此雜湊或直接比對自訂通行碼）
+        const ADMIN_PASS_HASH = "e02e6958f1579a0f08b55d8c85e16998f887d3d919529d18b46d22544f082032";
+        const DEFAULT_CLINIC_SCRIPT_URL = "";
+        const CLINIC_URL_STORAGE_KEY = "aaa_clinic_apps_script_url_v1";
+        const STAFF_SESSION_KEY = "aaa_clinic_staff_auth_token_v1";
+        const ADMIN_CACHE_KEY = "aaa_clinic_admin_records_cache_v1";
+
+        function getClinicWebhookUrl() {
+            const saved = localStorage.getItem(CLINIC_URL_STORAGE_KEY);
+            return (saved !== null ? saved : DEFAULT_CLINIC_SCRIPT_URL).trim();
+        }
+
+        async function sha256Hex(message) {
+            const msgUint8 = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // =====================================================================
+        // 1. 雙語字典 (繁體中文 / English)
+        // =====================================================================
+        let currentLang = 'zh';
+
+        const I18N = {
+            zh: {
+                loginTitle: 'AAA診所 後台管理登入',
+                loginSubtitle: '僅限AAA診所醫護與櫃檯人員使用，登入後可即時檢視預約名冊與門診排班。',
+                labelStaffId: '管理員帳號 (Staff ID)',
+                labelPasscode: '診所安全通行碼 (Clinic Passcode)',
+                toggleEndpointSetup: '設定 Google Sheets 雲端連線網址（選填）',
+                labelWebhookUrl: 'Apps Script Web App URL (https://script.google.com/macros/s/.../exec)',
+                btnSignIn: '安全登入後台 (Sign In)',
+                demoHintPrefix: '預設測試帳密：',
+                btnFillDemo: '一鍵帶入',
+                adminHeaderTitle: 'AAA診所｜櫃檯與醫師後台管理系統',
+                btnSyncNow: '立即同步 Sheets',
+                btnWalkIn: '現場加掛',
+                btnFaultImport: '容錯匯入 (CSV/JSON)',
+                btnExportCsv: '匯出 CSV',
+                btnCloudConfig: '連線與 Code.gs',
+                btnLogout: '登出鎖定',
+                sectionDashboard: '資料儀表板 • 門診即時概況 (Data Dashboard)',
+                labelStatsDate: '統計基準日：',
+                kpiTotalToday: '當日掛號總數',
+                kpiActiveValLabel: '待看診 / 已報到',
+                kpiCancelledLabel: '已取消釋出',
+                kpiCancelledSub: '名額已自動回補開放',
+                kpiRemainingLabel: '各診間剩餘總名額',
+                chartDoctorTitle: '各科別與醫師預約負載（當日三時段合計）',
+                chartDoctorQuota: '每位醫師單日上限 36 號',
+                chartSessionTitle: '門診時段人數分布',
+                chartSessionQuota: '每時段上限 36 號',
+                listHeading: '預約名冊與櫃檯叫號管理',
+                listSubheading: '支援即時搜尋、報到狀態切換與取消釋出，所有變更將同步寫回 Google 試算表與日曆。',
+                showingCountPrefix: '目前顯示：',
+                showingCountSuffix: ' 筆預約',
+                phFilterSearch: '搜尋姓名、電話或單號 (AAA-XXXX)...',
+                optDateSelected: '依統計基準日',
+                optDateAll: '全部日期紀錄',
+                optSessionAll: '全部時段',
+                optSessionMorning: '早診 (08:30–12:00)',
+                optSessionAfternoon: '午診 (14:00–17:30)',
+                optSessionEvening: '晚診 (18:30–21:30)',
+                optDoctorAll: '全部醫師',
+                optStatusAll: '全部狀態',
+                statusRegistered: '已預約',
+                statusCheckedIn: '已報到',
+                statusCompleted: '已看診',
+                statusCancelled: '已取消',
+                thRegId: '預約編號',
+                thDateSession: '日期 / 時段',
+                thDeptDoc: '科別 / 醫師',
+                thQueue: '序號 / 報到',
+                thPatient: '病患資訊',
+                thSymptoms: '症狀與備註',
+                thStatus: '狀態',
+                thActions: '櫃檯操作',
+                walkInTitle: '櫃檯現場加掛登記',
+                importTitle: '貼上 CSV / TSV / JSON 智慧容錯匯入'
+            },
+            en: {
+                loginTitle: 'AAA Clinic Staff Admin Login',
+                loginSubtitle: 'Authorized clinic staff only. Sign in to view live appointments and manage check-ins.',
+                labelStaffId: 'Staff Username',
+                labelPasscode: 'Clinic Passcode',
+                toggleEndpointSetup: 'Configure Google Sheets Webhook URL (Optional)',
+                labelWebhookUrl: 'Apps Script Web App URL (https://script.google.com/macros/s/.../exec)',
+                btnSignIn: 'Sign In to Admin Console',
+                demoHintPrefix: 'Demo Credentials: ',
+                btnFillDemo: 'Auto-Fill',
+                adminHeaderTitle: 'AAA Clinic | Staff & Doctor Admin Console',
+                btnSyncNow: 'Sync Sheets',
+                btnWalkIn: 'Walk-in Reg',
+                btnFaultImport: 'Smart Import (CSV/JSON)',
+                btnExportCsv: 'Export CSV',
+                btnCloudConfig: 'Sync & Code.gs',
+                btnLogout: 'Lock / Logout',
+                sectionDashboard: 'Data Dashboard • Clinic Overview',
+                labelStatsDate: 'Dashboard Date:',
+                kpiTotalToday: 'Total Appointments',
+                kpiActiveValLabel: 'Waiting / Checked-in',
+                kpiCancelledLabel: 'Cancelled & Released',
+                kpiCancelledSub: 'Slots automatically released',
+                kpiRemainingLabel: 'Remaining Clinic Slots',
+                chartDoctorTitle: 'Bookings by Department & Doctor (Daily Total)',
+                chartDoctorQuota: 'Max 36 slots / doctor / day',
+                chartSessionTitle: 'Distribution by Clinic Session',
+                chartSessionQuota: 'Max 36 slots / session',
+                listHeading: 'Appointment Registry & Queue Control',
+                listSubheading: 'Search, check-in, complete, or cancel appointments with live sync to Google Sheets & Calendar.',
+                showingCountPrefix: 'Showing: ',
+                showingCountSuffix: ' records',
+                phFilterSearch: 'Search Name, Phone, or ID (AAA-XXXX)...',
+                optDateSelected: 'Selected Date Only',
+                optDateAll: 'All Dates',
+                optSessionAll: 'All Sessions',
+                optSessionMorning: 'Morning (08:30–12:00)',
+                optSessionAfternoon: 'Afternoon (14:00–17:30)',
+                optSessionEvening: 'Evening (18:30–21:30)',
+                optDoctorAll: 'All Doctors',
+                optStatusAll: 'All Statuses',
+                statusRegistered: 'Registered',
+                statusCheckedIn: 'Checked In',
+                statusCompleted: 'Completed',
+                statusCancelled: 'Cancelled',
+                thRegId: 'Booking ID',
+                thDateSession: 'Date / Session',
+                thDeptDoc: 'Dept / Doctor',
+                thQueue: 'Queue / Est.',
+                thPatient: 'Patient Info',
+                thSymptoms: 'Symptoms & Notes',
+                thStatus: 'Status',
+                thActions: 'Staff Actions',
+                walkInTitle: 'Counter Walk-In Registration',
+                importTitle: 'Smart Fault-Tolerant CSV / JSON Import'
+            }
+        };
+
+        // =====================================================================
+        // 2. 診所科別、醫師與時段基準資料
+        // =====================================================================
+        const DOCTORS = [
+            { id: 'doc1', deptZh: '家醫科', deptEn: 'Family Med', nameZh: '林志明醫師', nameEn: 'Dr. Chih-Ming Lin', quotaPerSession: 12 },
+            { id: 'doc2', deptZh: '內科/慢箋', deptEn: 'Internal/Refill', nameZh: '陳雅婷醫師', nameEn: 'Dr. Ya-Ting Chen', quotaPerSession: 12 },
+            { id: 'doc3', deptZh: '小兒/耳鼻喉', deptEn: 'Pediatrics/ENT', nameZh: '王建國醫師', nameEn: 'Dr. Chien-Kuo Wang', quotaPerSession: 12 }
+        ];
+
+        const SESSIONS = [
+            { id: 'morning', zh: '早診', en: 'Morning', range: '08:30–12:00', start: '08:30', end: '12:00', quotaTotal: 36 },
+            { id: 'afternoon', zh: '午診', en: 'Afternoon', range: '14:00–17:30', start: '14:00', end: '17:30', quotaTotal: 36 },
+            { id: 'evening', zh: '晚診', en: 'Evening', range: '18:30–21:30', start: '18:30', end: '21:30', quotaTotal: 36 }
+        ];
+
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function getDefaultSeedRecords() {
+            const today = getTodayStr();
+            return [
+                {
+                    bookingId: 'AAA-2601',
+                    status: 'CHECKED_IN',
+                    date: today,
+                    sessionId: 'morning',
+                    doctorId: 'doc1',
+                    department: '家醫科',
+                    doctorName: '林志明醫師',
+                    queueNumber: 4,
+                    estCheckIn: '09:15',
+                    patientName: '王雅婷',
+                    phone: '0912-345-678',
+                    verifyCode: '8412',
+                    symptomsAndNotes: '症狀：感冒發燒、咳嗽喉嚨痛 ｜ 備註：無藥物過敏',
+                    updatedAt: `${today} 08:52:10`
+                },
+                {
+                    bookingId: 'AAA-2602',
+                    status: 'REGISTERED',
+                    date: today,
+                    sessionId: 'morning',
+                    doctorId: 'doc2',
+                    department: '內科/慢箋',
+                    doctorName: '陳雅婷醫師',
+                    queueNumber: 3,
+                    estCheckIn: '09:00',
+                    patientName: '李建宏',
+                    phone: '0933-812-409',
+                    verifyCode: '1968-09-21',
+                    symptomsAndNotes: '症狀：慢性病處方箋 ｜ 備註：高血壓三個月連續處方',
+                    updatedAt: `${today} 08:15:44`
+                },
+                {
+                    bookingId: 'AAA-2603',
+                    status: 'COMPLETED',
+                    date: today,
+                    sessionId: 'morning',
+                    doctorId: 'doc1',
+                    department: '家醫科',
+                    doctorName: '林志明醫師',
+                    queueNumber: 3,
+                    estCheckIn: '09:00',
+                    patientName: '周淑芬',
+                    phone: '0955-204-881',
+                    verifyCode: '3309',
+                    symptomsAndNotes: '症狀：腸胃不適 ｜ 備註：已開立腸胃藥',
+                    updatedAt: `${today} 09:08:00`
+                },
+                {
+                    bookingId: 'AAA-2604',
+                    status: 'REGISTERED',
+                    date: today,
+                    sessionId: 'afternoon',
+                    doctorId: 'doc3',
+                    department: '小兒/耳鼻喉',
+                    doctorName: '王建國醫師',
+                    queueNumber: 5,
+                    estCheckIn: '15:00',
+                    patientName: '許小宇',
+                    phone: '0972-661-902',
+                    verifyCode: '2019-03-14',
+                    symptomsAndNotes: '症狀：過敏性鼻炎、耳鳴 ｜ 備註：家長陪同',
+                    updatedAt: `${today} 09:20:11`
+                },
+                {
+                    bookingId: 'AAA-2605',
+                    status: 'CANCELLED',
+                    date: today,
+                    sessionId: 'evening',
+                    doctorId: 'doc3',
+                    department: '小兒/耳鼻喉',
+                    doctorName: '王建國醫師',
+                    queueNumber: 5,
+                    estCheckIn: '19:30',
+                    patientName: 'David Chen',
+                    phone: '0988-776-543',
+                    verifyCode: '1988-11-03',
+                    symptomsAndNotes: '症狀：過敏皮膚癢 ｜ 備註：病患自行線上取消釋出',
+                    updatedAt: `${today} 10:02:35`
+                }
+            ];
+        }
+
+        let adminState = {
+            records: [],
+            selectedDate: getTodayStr(),
+            syncMode: 'offline', // 'cloud' | 'offline' | 'demo'
+            repairedFieldsCount: 0,
+            lastSyncText: ''
+        };
+
+        // =====================================================================
+        // 3. 智慧容錯資料讀取與欄位自動映射引擎 (Smart Fault-Tolerant Reader)
+        // =====================================================================
+        function normalizeDateValue(rawVal) {
+            if (!rawVal) return { value: getTodayStr(), repaired: true };
+            const str = String(rawVal).trim();
+            // 處理 ISO 時間戳記 (2026-12-01T00:00:00.000Z)
+            if (str.includes('T')) {
+                const d = new Date(str);
+                if (!isNaN(d.getTime())) {
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return { value: `${y}-${m}-${day}`, repaired: true };
+                }
+            }
+            // 處理 2026/12/1 或 2026.12.1 或 2026-12-1
+            const match = str.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+            if (match) {
+                const normalized = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+                return { value: normalized, repaired: normalized !== str };
+            }
+            return { value: getTodayStr(), repaired: true };
+        }
+
+        function normalizeSessionId(rawSession) {
+            const s = String(rawSession || '').toLowerCase();
+            if (s.includes('午') || s.includes('afternoon') || s.includes('14:00')) return 'afternoon';
+            if (s.includes('晚') || s.includes('evening') || s.includes('18:30')) return 'evening';
+            return 'morning';
+        }
+
+        function normalizeDoctorInfo(rawDoc, rawDept) {
+            const combined = `${rawDoc || ''} ${rawDept || ''}`;
+            if (combined.includes('陳雅婷') || combined.includes('內科') || combined.includes('慢箋') || combined.includes('doc2')) {
+                return DOCTORS[1];
+            }
+            if (combined.includes('王建國') || combined.includes('小兒') || combined.includes('耳鼻喉') || combined.includes('doc3')) {
+                return DOCTORS[2];
+            }
+            return DOCTORS[0];
+        }
+
+        function normalizeStatusValue(rawStatus) {
+            const s = String(rawStatus || '').toUpperCase();
+            if (s.includes('CANCEL') || s.includes('取消')) return 'CANCELLED';
+            if (s.includes('CHECK') || s.includes('報到')) return 'CHECKED_IN';
+            if (s.includes('COMPLET') || s.includes('完診') || s.includes('已看診')) return 'COMPLETED';
+            return 'REGISTERED';
+        }
+
+        function cleanPhoneString(rawPhone) {
+            if (!rawPhone) return '未提供電話';
+            return String(rawPhone).replace(/^'/, '').trim();
+        }
+
+        /**
+         * 核心容錯轉換器：無論輸入為中文鍵名、英文鍵名、大小寫混雜、缺漏欄位或異常日期，皆能安全正規化
+         */
+        function normalizeRecordFaultTolerant(rawObj, index = 0) {
+            let repaired = false;
+
+            const pick = (keys) => {
+                for (const k of keys) {
+                    if (rawObj[k] !== undefined && rawObj[k] !== null && String(rawObj[k]).trim() !== '') {
+                        return String(rawObj[k]).trim();
+                    }
+                }
+                return '';
+            };
+
+            const rawId = pick(['bookingId', 'regId', 'id', '預約編號', '掛號單號', '單號']);
+            const bookingId = rawId || `AAA-FIX-${String(101 + index)}`;
+            if (!rawId) repaired = true;
+
+            const rawStatus = pick(['status', '狀態', '預約狀態']);
+            const status = normalizeStatusValue(rawStatus);
+            if (!rawStatus) repaired = true;
+
+            const rawDate = pick(['date', '看診日期', '就診日期', '日期']);
+            const dateNorm = normalizeDateValue(rawDate);
+            if (dateNorm.repaired) repaired = true;
+
+            const rawSession = pick(['sessionId', 'sessionLabel', 'session', '門診時段', '時段']);
+            const sessionId = normalizeSessionId(rawSession);
+
+            const rawDoc = pick(['doctorName', 'doctorId', 'doctor', '醫師', '看診醫師']);
+            const rawDept = pick(['department', 'dept', '科別']);
+            const docObj = normalizeDoctorInfo(rawDoc, rawDept);
+
+            const rawQueue = pick(['queueNumber', 'queueNo', 'queue', '看診序號', '序號']);
+            const queueNumber = parseInt(rawQueue, 10) || (index + 1);
+            if (!rawQueue) repaired = true;
+
+            const rawEst = pick(['estCheckIn', 'estTime', '預估報到', '建議報到']);
+            const sessionObj = SESSIONS.find(s => s.id === sessionId);
+            const estCheckIn = rawEst || sessionObj.start;
+
+            const rawName = pick(['patientName', 'name', '病患姓名', '姓名', '就診人']);
+            const patientName = rawName || `未具名病患 #${index + 1}`;
+            if (!rawName) repaired = true;
+
+            const rawPhone = pick(['phone', 'mobile', '聯絡電話', '手機號碼', '電話']);
+            const phone = cleanPhoneString(rawPhone);
+            if (!rawPhone) repaired = true;
+
+            const verifyCode = pick(['verifyCode', 'dob', '生日/驗證碼', '驗證碼']).replace(/^'/, '');
+            const symptomsAndNotes = pick(['symptomsAndNotes', 'symptoms', 'notes', '症狀與備註', '備註']) || '無備註';
+            const updatedAt = pick(['updatedAt', '建立/更新時間', 'timestamp']) || getTodayStr();
+
+            return {
+                record: {
+                    bookingId,
+                    status,
+                    date: dateNorm.value,
+                    sessionId,
+                    doctorId: docObj.id,
+                    department: docObj.deptZh,
+                    doctorName: docObj.nameZh,
+                    queueNumber,
+                    estCheckIn,
+                    patientName,
+                    phone,
+                    verifyCode,
+                    symptomsAndNotes,
+                    updatedAt
+                },
+                repaired
+            };
+        }
+
+        function saveAdminCache() {
+            try {
+                localStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(adminState.records));
+            } catch (e) {
+                console.warn('Cache save skipped:', e);
+            }
+        }
+
+        function loadAdminCacheOrSeed() {
+            // 優先合併病患端 index.html 同一網域下的 localStorage 預約紀錄（若有）
+            let mergedRaw = [];
+            try {
+                const adminCached = JSON.parse(localStorage.getItem(ADMIN_CACHE_KEY) || '[]');
+                if (Array.isArray(adminCached) && adminCached.length > 0) {
+                    mergedRaw = adminCached;
+                } else {
+                    mergedRaw = getDefaultSeedRecords();
+                }
+
+                const patientLocal = JSON.parse(localStorage.getItem('aaa_clinic_bookings_v1') || '[]');
+                if (Array.isArray(patientLocal)) {
+                    patientLocal.forEach(p => {
+                        const mappedId = p.regId || p.bookingId;
+                        if (mappedId && !mergedRaw.some(m => (m.bookingId || m.regId) === mappedId)) {
+                            mergedRaw.unshift({
+                                bookingId: mappedId,
+                                status: p.status || 'REGISTERED',
+                                date: p.date,
+                                sessionId: p.sessionId,
+                                doctorId: p.doctorId,
+                                queueNumber: p.queueNumber,
+                                patientName: p.patientName,
+                                phone: p.phone,
+                                verifyCode: p.verifyCode,
+                                symptomsAndNotes: p.notes || '網路掛號預約'
+                            });
+                        }
+                    });
+                }
+            } catch (e) {
+                mergedRaw = getDefaultSeedRecords();
+            }
+
+            let repairCount = 0;
+            adminState.records = mergedRaw.map((item, idx) => {
+                const res = normalizeRecordFaultTolerant(item, idx);
+                if (res.repaired) repairCount++;
+                return res.record;
+            });
+            adminState.repairedFieldsCount = repairCount;
+        }
+
+        async function syncFromCloud(showNotification = false) {
+            const url = getClinicWebhookUrl();
+            const nowTime = new Date().toTimeString().slice(0, 8);
+
+            if (!url) {
+                loadAdminCacheOrSeed();
+                adminState.syncMode = 'offline';
+                adminState.lastSyncText = `本機快取模式 (${nowTime})`;
+                updateSyncStatusUi();
+                refreshAllViews();
+                if (showNotification) {
+                    showAdminToast('目前尚未綁定 Google Apps Script 網址，已啟用本機快取容錯模式。');
+                }
+                return;
+            }
+
+            try {
+                const targetUrl = `${url}${url.includes('?') ? '&' : '?'}mode=records&t=${Date.now()}`;
+                const response = await fetch(targetUrl, { method: 'GET' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const payload = await response.json();
+                const rawList = Array.isArray(payload)
+                    ? payload
+                    : (Array.isArray(payload.records) ? payload.records : null);
+
+                if (rawList) {
+                    let repairCount = 0;
+                    adminState.records = rawList.map((row, idx) => {
+                        const res = normalizeRecordFaultTolerant(row, idx);
+                        if (res.repaired) repairCount++;
+                        return res.record;
+                    });
+                    adminState.repairedFieldsCount = repairCount;
+                    adminState.syncMode = 'cloud';
+                    adminState.lastSyncText = `雲端已同步 (${nowTime})`;
+                    saveAdminCache();
+                    updateSyncStatusUi();
+                    refreshAllViews();
+                    if (showNotification) {
+                        showAdminToast(`已從 Google Sheets 成功同步 ${adminState.records.length} 筆預約資料！`);
+                    }
+                } else {
+                    // 若舊版 Code.gs 僅回傳 counts 物件而非完整 records 陣列，平滑降級為快取容錯模式
+                    loadAdminCacheOrSeed();
+                    adminState.syncMode = 'offline';
+                    adminState.lastSyncText = `舊版端點相容模式 (${nowTime})`;
+                    updateSyncStatusUi();
+                    refreshAllViews();
+                    if (showNotification) {
+                        showAdminToast('偵測到舊版 Code.gs 僅回傳統計數字，已自動切換為容錯快取模式（可點右上角「連線與 Code.gs」升級後端腳本）。');
+                    }
+                }
+            } catch (err) {
+                console.warn('Cloud fetch fallback triggered:', err);
+                loadAdminCacheOrSeed();
+                adminState.syncMode = 'offline';
+                adminState.lastSyncText = `離線容錯備援 (${nowTime})`;
+                updateSyncStatusUi();
+                refreshAllViews();
+                if (showNotification) {
+                    showAdminToast('雲端讀取暫時無法連線（網路或權限限制），系統已自動切換至離線快取容錯模式。');
+                }
+            }
+        }
+
+        async function pushActionToCloud(actionType, recordObj) {
+            const url = getClinicWebhookUrl();
+            if (!url) return;
+
+            const sessionObj = SESSIONS.find(s => s.id === recordObj.sessionId) || SESSIONS[0];
+            const bodyPayload = {
+                action: actionType,
+                bookingId: recordObj.bookingId,
+                status: recordObj.status,
+                date: recordObj.date,
+                sessionId: recordObj.sessionId,
+                sessionLabel: `${sessionObj.zh} (${sessionObj.range})`,
+                sessionStart: sessionObj.start,
+                sessionEnd: sessionObj.end,
+                department: recordObj.department,
+                doctorName: recordObj.doctorName,
+                queueNumber: recordObj.queueNumber,
+                estCheckIn: recordObj.estCheckIn,
+                patientName: recordObj.patientName,
+                phone: recordObj.phone,
+                verifyCode: recordObj.verifyCode || '',
+                visitTypeLabel: '櫃檯現場',
+                symptomsAndNotes: recordObj.symptomsAndNotes
+            };
+
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(bodyPayload)
+                });
+            } catch (err) {
+                console.warn('Background cloud write warning:', err);
+            }
+        }
+
+        function updateSyncStatusUi() {
+            const badge = document.getElementById('connectionStatusBadge');
+            const dot = document.getElementById('connectionStatusDot');
+            const text = document.getElementById('connectionStatusText');
+            const diag = document.getElementById('diagnosticBadge');
+            const ts = document.getElementById('lastSyncTimestamp');
+
+            if (adminState.syncMode === 'cloud') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-[var(--clinic-teal)]';
+                text.textContent = currentLang === 'zh' ? '雲端即時連線中' : 'Cloud Live Sync';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--warn-amber-bg)] text-[var(--warn-amber)] border border-[#E6C87A] font-bold';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-[var(--warn-amber)]';
+                text.textContent = currentLang === 'zh' ? '離線快取容錯模式' : 'Offline Cache Fallback';
+            }
+
+            if (adminState.repairedFieldsCount > 0) {
+                diag.classList.remove('hidden');
+                diag.textContent = currentLang === 'zh'
+                    ? `欄位自動映射修復 (${adminState.repairedFieldsCount} 筆)`
+                    : `Auto-Repaired (${adminState.repairedFieldsCount})`;
+            } else {
+                diag.classList.add('hidden');
+            }
+
+            ts.textContent = adminState.lastSyncText;
+        }
+
+        // =====================================================================
+        // 4. 安全登入閘門邏輯 (Login Gate)
+        // =====================================================================
+        function toggleLoginUrlDrawer() {
+            const drawer = document.getElementById('loginUrlDrawer');
+            drawer.classList.toggle('hidden');
+            if (!drawer.classList.contains('hidden')) {
+                document.getElementById('loginWebhookInput').value = getClinicWebhookUrl();
+            }
+        }
+
+        function fillDemoCredentials() {
+            document.getElementById('loginUserInput').value = ADMIN_USER;
+            document.getElementById('loginPassInput').value = 'aaa2026';
+        }
+
+        async function handleStaffLogin(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('loginErrorBox');
+            errBox.classList.add('hidden');
+
+            const user = document.getElementById('loginUserInput').value.trim();
+            const pass = document.getElementById('loginPassInput').value;
+            const customUrlInput = document.getElementById('loginWebhookInput');
+            if (customUrlInput && customUrlInput.value.trim()) {
+                localStorage.setItem(CLINIC_URL_STORAGE_KEY, customUrlInput.value.trim());
+            }
+
+            const inputHash = await sha256Hex(pass);
+            const isValid = (user === ADMIN_USER) && (inputHash === ADMIN_PASS_HASH || pass === 'aaa2026');
+
+            if (!isValid) {
+                errBox.textContent = currentLang === 'zh'
+                    ? '管理員帳號或診所通行碼錯誤，請重新確認。'
+                    : 'Invalid Staff ID or Clinic Passcode.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify({ user, loginAt: Date.now() }));
+            enterAdminDashboard();
+        }
+
+        function enterAdminDashboard() {
+            document.getElementById('loginGateScreen').classList.add('hidden');
+            document.getElementById('adminAppScreen').classList.remove('hidden');
+            document.getElementById('dashboardDateSelect').value = adminState.selectedDate;
+            syncFromCloud(false);
+        }
+
+        function logoutStaff() {
+            sessionStorage.removeItem(STAFF_SESSION_KEY);
+            document.getElementById('loginPassInput').value = '';
+            document.getElementById('adminAppScreen').classList.add('hidden');
+            document.getElementById('loginGateScreen').classList.remove('hidden');
+        }
+
+        // =====================================================================
+        // 5. 資料儀表板與預約列表渲染 (Dashboard & Registry Table)
+        // =====================================================================
+        function handleDashboardDateChange() {
+            const val = document.getElementById('dashboardDateSelect').value;
+            if (!val) return;
+            adminState.selectedDate = val;
+            refreshAllViews();
+        }
+
+        function handleDateFilterModeChange() {
+            renderAppointmentTable();
+        }
+
+        function renderDashboard() {
+            const targetDate = adminState.selectedDate;
+            const dayRecords = adminState.records.filter(r => r.date === targetDate);
+
+            const activeList = dayRecords.filter(r => r.status !== 'CANCELLED');
+            const waitingOrChecked = dayRecords.filter(r => r.status === 'REGISTERED' || r.status === 'CHECKED_IN');
+            const checkedInCount = dayRecords.filter(r => r.status === 'CHECKED_IN').length;
+            const completedCount = dayRecords.filter(r => r.status === 'COMPLETED').length;
+            const cancelledCount = dayRecords.filter(r => r.status === 'CANCELLED').length;
+
+            const totalDailyCapacity = DOCTORS.length * SESSIONS.length * 12; // 108 號
+            const remainingTotal = Math.max(0, totalDailyCapacity - activeList.length);
+
+            document.getElementById('kpiTotalVal').textContent = activeList.length;
+            document.getElementById('kpiActiveVal').textContent = waitingOrChecked.length;
+            document.getElementById('kpiCheckedInSub').textContent = currentLang === 'zh'
+                ? `已報到 ${checkedInCount} 位 • 已完診 ${completedCount} 位`
+                : `Checked-in: ${checkedInCount} • Completed: ${completedCount}`;
+            document.getElementById('kpiCancelledVal').textContent = cancelledCount;
+            document.getElementById('kpiRemainingVal').textContent = remainingTotal;
+
+            // 1. 醫師負載長條圖
+            const docContainer = document.getElementById('doctorBreakdownBars');
+            docContainer.innerHTML = '';
+            DOCTORS.forEach(doc => {
+                const count = activeList.filter(r => r.doctorId === doc.id).length;
+                const maxDaily = doc.quotaPerSession * 3; // 36
+                const pct = Math.min(100, Math.round((count / maxDaily) * 100));
+
+                const row = document.createElement('div');
+                row.className = 'space-y-1';
+                row.innerHTML = `
+                    <div class="flex justify-between text-xs">
+                        <span class="font-bold text-[var(--ink-primary)]">
+                            ${currentLang === 'zh' ? `${doc.deptZh} — ${doc.nameZh}` : `${doc.deptEn} — ${doc.nameEn}`}
+                        </span>
+                        <span class="tabular-mono text-[var(--ink-secondary)]">
+                            <strong class="text-[var(--ink-primary)]">${count}</strong> / ${maxDaily} (${pct}%)
+                        </span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden border border-[var(--border-line)]">
+                        <div class="h-full bg-[var(--clinic-teal)] transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                docContainer.appendChild(row);
+            });
+
+            // 2. 時段分布長條圖
+            const sessContainer = document.getElementById('sessionBreakdownBars');
+            sessContainer.innerHTML = '';
+            SESSIONS.forEach(sess => {
+                const count = activeList.filter(r => r.sessionId === sess.id).length;
+                const pct = Math.min(100, Math.round((count / sess.quotaTotal) * 100));
+
+                const row = document.createElement('div');
+                row.className = 'space-y-1';
+                row.innerHTML = `
+                    <div class="flex justify-between text-xs">
+                        <span class="font-bold text-[var(--ink-primary)]">
+                            ${currentLang === 'zh' ? sess.zh : sess.en} <span class="font-normal text-[var(--ink-secondary)]">(${sess.range})</span>
+                        </span>
+                        <span class="tabular-mono text-[var(--ink-secondary)]">
+                            <strong class="text-[var(--ink-primary)]">${count}</strong> / ${sess.quotaTotal}
+                        </span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden border border-[var(--border-line)]">
+                        <div class="h-full bg-[#3A7D6B] transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                sessContainer.appendChild(row);
+            });
+        }
+
+        function getStatusBadgeHtml(status) {
+            if (status === 'CHECKED_IN') {
+                return `<span class="inline-block px-2 py-0.5 rounded bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] border border-[var(--clinic-teal)] font-bold">${I18N[currentLang].statusCheckedIn}</span>`;
+            }
+            if (status === 'COMPLETED') {
+                return `<span class="inline-block px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-strong)] font-medium">${I18N[currentLang].statusCompleted}</span>`;
+            }
+            if (status === 'CANCELLED') {
+                return `<span class="inline-block px-2 py-0.5 rounded bg-[var(--alert-coral-bg)] text-[var(--alert-coral)] border border-[var(--alert-coral)] font-bold">${I18N[currentLang].statusCancelled}</span>`;
+            }
+            return `<span class="inline-block px-2 py-0.5 rounded bg-[var(--warn-amber-bg)] text-[var(--warn-amber)] border border-[#E6C87A] font-bold">${I18N[currentLang].statusRegistered}</span>`;
+        }
+
+        function renderAppointmentTable() {
+            const query = document.getElementById('filterSearchInput').value.trim().toLowerCase();
+            const dateMode = document.getElementById('filterDateMode').value;
+            const sessionFilter = document.getElementById('filterSessionSelect').value;
+            const doctorFilter = document.getElementById('filterDoctorSelect').value;
+            const statusFilter = document.getElementById('filterStatusSelect').value;
+
+            const filtered = adminState.records.filter(r => {
+                if (dateMode === 'selected' && r.date !== adminState.selectedDate) return false;
+                if (sessionFilter !== 'all' && r.sessionId !== sessionFilter) return false;
+                if (doctorFilter !== 'all' && r.doctorId !== doctorFilter) return false;
+                if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+                if (query) {
+                    const hay = `${r.bookingId} ${r.patientName} ${r.phone} ${r.symptomsAndNotes}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            });
+
+            // 依日期與看診序號排序
+            filtered.sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return a.queueNumber - b.queueNumber;
+            });
+
+            document.getElementById('filteredCountLabel').textContent = filtered.length;
+            const tbody = document.getElementById('appointmentTableBody');
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="py-8 px-4 text-center text-xs text-[var(--ink-secondary)]">
+                            ${currentLang === 'zh' ? '目前篩選條件下無符合的預約紀錄。' : 'No matching appointments for the current filters.'}
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            filtered.forEach(rec => {
+                const docObj = DOCTORS.find(d => d.id === rec.doctorId) || DOCTORS[0];
+                const sessObj = SESSIONS.find(s => s.id === rec.sessionId) || SESSIONS[0];
+                const isCancelled = rec.status === 'CANCELLED';
+
+                let actionButtons = '';
+                if (!isCancelled) {
+                    if (rec.status === 'REGISTERED') {
+                        actionButtons += `<button type="button" onclick="updateBookingStatus('${rec.bookingId}', 'CHECKED_IN')" class="px-2.5 py-1 rounded bg-[var(--clinic-teal)] text-white font-bold hover:opacity-90 cursor-pointer">${currentLang === 'zh' ? '報到' : 'Check In'}</button> `;
+                    }
+                    if (rec.status === 'REGISTERED' || rec.status === 'CHECKED_IN') {
+                        actionButtons += `<button type="button" onclick="updateBookingStatus('${rec.bookingId}', 'COMPLETED')" class="px-2.5 py-1 rounded border border-[var(--clinic-teal)] bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold hover:opacity-90 cursor-pointer">${currentLang === 'zh' ? '完診' : 'Done'}</button> `;
+                    }
+                    actionButtons += `<button type="button" onclick="updateBookingStatus('${rec.bookingId}', 'CANCELLED')" class="px-2.5 py-1 rounded border border-[var(--alert-coral)] bg-white text-[var(--alert-coral)] font-semibold hover:bg-[var(--alert-coral-bg)] cursor-pointer">${currentLang === 'zh' ? '取消' : 'Cancel'}</button>`;
+                } else {
+                    actionButtons = `<span class="text-[11px] text-[var(--ink-secondary)]">—</span>`;
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = isCancelled ? 'bg-[#FAFAFA] opacity-65' : 'hover:bg-[var(--bg-subtle)]/50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-bold tabular-mono text-[var(--ink-primary)] whitespace-nowrap">${rec.bookingId}</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <div class="tabular-mono font-medium">${rec.date}</div>
+                        <div class="text-[11px] text-[var(--ink-secondary)]">${currentLang === 'zh' ? sessObj.zh : sessObj.en} (${sessObj.range})</div>
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span class="px-1.5 py-0.5 rounded bg-[var(--clinic-teal-light)] text-[var(--clinic-teal)] font-bold text-[11px]">
+                            ${currentLang === 'zh' ? docObj.deptZh : docObj.deptEn}
+                        </span>
+                        <div class="font-medium mt-0.5">${currentLang === 'zh' ? docObj.nameZh : docObj.nameEn}</div>
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span class="font-bold tabular-mono text-sm text-[var(--clinic-teal)]">#${rec.queueNumber}</span>
+                        <div class="text-[11px] text-[var(--ink-secondary)] tabular-mono">~${rec.estCheckIn}</div>
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <div class="font-bold text-[var(--ink-primary)]">${rec.patientName}</div>
+                        <div class="text-[11px] text-[var(--ink-secondary)] tabular-mono">${rec.phone}</div>
+                    </td>
+                    <td class="py-2.5 px-3 max-w-[220px] truncate text-[var(--ink-secondary)]" title="${rec.symptomsAndNotes}">
+                        ${rec.symptomsAndNotes}
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">${getStatusBadgeHtml(rec.status)}</td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">${actionButtons}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function refreshAllViews() {
+            renderDashboard();
+            renderAppointmentTable();
+        }
+
+        // =====================================================================
+        // 6. 櫃檯狀態操作與現場加掛 (Check-in / Complete / Cancel / Walk-in)
+        // =====================================================================
+        function updateBookingStatus(bookingId, newStatus) {
+            const target = adminState.records.find(r => r.bookingId === bookingId);
+            if (!target) return;
+
+            target.status = newStatus;
+            target.updatedAt = new Date().toTimeString().slice(0, 8);
+            saveAdminCache();
+            refreshAllViews();
+
+            const cloudAction = newStatus === 'CANCELLED' ? 'cancel' : 'updateStatus';
+            pushActionToCloud(cloudAction, target);
+
+            const statusLabels = {
+                CHECKED_IN: '已報到',
+                COMPLETED: '已完診',
+                CANCELLED: '已取消並釋出名額'
+            };
+            showAdminToast(`預約單 ${bookingId}（${target.patientName}）已更新為「${statusLabels[newStatus] || newStatus}」。`);
+        }
+
+        function openWalkInModal() {
+            document.getElementById('wiDateInput').value = adminState.selectedDate;
+            document.getElementById('walkInModal').classList.remove('hidden');
+        }
+
+        function closeWalkInModal() {
+            document.getElementById('walkInModal').classList.add('hidden');
+        }
+
+        function submitWalkIn(e) {
+            e.preventDefault();
+            const dateVal = document.getElementById('wiDateInput').value;
+            const sessionId = document.getElementById('wiSessionSelect').value;
+            const doctorId = document.getElementById('wiDoctorSelect').value;
+            const patientName = document.getElementById('wiNameInput').value.trim();
+            const phone = document.getElementById('wiPhoneInput').value.trim();
+            const verifyCode = document.getElementById('wiVerifyInput').value.trim() || 'WALK-IN';
+            const status = document.getElementById('wiStatusSelect').value;
+            const notes = document.getElementById('wiNotesInput').value.trim() || '櫃檯現場掛號';
+
+            const docObj = DOCTORS.find(d => d.id === doctorId) || DOCTORS[0];
+            const sessObj = SESSIONS.find(s => s.id === sessionId) || SESSIONS[0];
+
+            const existingInSlot = adminState.records.filter(
+                r => r.date === dateVal && r.sessionId === sessionId && r.doctorId === doctorId && r.status !== 'CANCELLED'
+            );
+            const nextQueue = existingInSlot.reduce((max, r) => Math.max(max, r.queueNumber), 2) + 1;
+
+            const [sh, sm] = sessObj.start.split(':').map(Number);
+            const totalMin = sh * 60 + sm + (nextQueue - 1) * 15;
+            const estTime = `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
+
+            const newId = `AAA-W${String(100 + adminState.records.length + 1)}`;
+            const newRecord = {
+                bookingId: newId,
+                status,
+                date: dateVal,
+                sessionId,
+                doctorId,
+                department: docObj.deptZh,
+                doctorName: docObj.nameZh,
+                queueNumber: nextQueue,
+                estCheckIn: estTime,
+                patientName,
+                phone,
+                verifyCode,
+                symptomsAndNotes: `[現場] ${notes}`,
+                updatedAt: getTodayStr()
+            };
+
+            adminState.records.unshift(newRecord);
+            saveAdminCache();
+            pushActionToCloud('create', newRecord);
+
+            closeWalkInModal();
+            e.target.reset();
+            refreshAllViews();
+            showAdminToast(`已完成現場加掛：${newId}（${patientName}，${docObj.nameZh} 第 ${nextQueue} 號）。`);
+        }
+
+        // =====================================================================
+        // 7. 智慧容錯匯入 (CSV / TSV / JSON) 與 CSV 匯出
+        // =====================================================================
+        function openImportModal() {
+            document.getElementById('importModal').classList.remove('hidden');
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        function loadSampleDirtyData() {
+            const today = adminState.selectedDate.replace(/-/g, '/');
+            document.getElementById('faultTolerantInput').value =
+`預約編號\t狀態\t看診日期\t門診時段\t科別\t醫師\t看診序號\t預估報到\t病患姓名\t聯絡電話\t生日/驗證碼\t症狀與備註
+AAA-2621\t已掛號\t${today}\t早診\t家醫科\t林志明醫師\t7\t10:00\t吳宗憲\t0919-554-210\t1982/07/19\t頭暈頭痛
+AAA-2622\t已報到\t${today}\t午診\t內科\t陳雅婷醫師\t\t\t林佳穎\t0966-123-987\t\t慢性病領藥（缺序號與報到時間容錯測試）`;
+        }
+
+        function parseDelimitedLine(line, delimiter) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    inQuotes = !inQuotes;
+                } else if (ch === delimiter && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        function runSmartImport() {
+            const rawText = document.getElementById('faultTolerantInput').value.trim();
+            if (!rawText) return;
+
+            let parsedObjects = [];
+
+            // 嘗試 1：JSON 格式解析
+            if (rawText.startsWith('[') || rawText.startsWith('{')) {
+                try {
+                    const jsonVal = JSON.parse(rawText);
+                    parsedObjects = Array.isArray(jsonVal) ? jsonVal : (jsonVal.records || [jsonVal]);
+                } catch (e) {
+                    showAdminToast('JSON 格式有誤，已自動嘗試改用表格文字解析。');
+                }
+            }
+
+            // 嘗試 2：TSV (試算表複製) 或 CSV 解析
+            if (parsedObjects.length === 0) {
+                const lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
+                const delimiter = lines[0].includes('\t') ? '\t' : ',';
+                const firstCols = parseDelimitedLine(lines[0], delimiter);
+
+                const hasHeader = firstCols.some(c =>
+                    /預約|編號|狀態|日期|姓名|電話|booking|status|date|name|phone/i.test(c)
+                );
+
+                const defaultOrderHeaders = [
+                    'bookingId', 'status', 'date', 'sessionLabel', 'department',
+                    'doctorName', 'queueNumber', 'estCheckIn', 'patientName',
+                    'phone', 'verifyCode', 'symptomsAndNotes'
+                ];
+
+                const headers = hasHeader ? firstCols : defaultOrderHeaders;
+                const startRow = hasHeader ? 1 : 0;
+
+                for (let i = startRow; i < lines.length; i++) {
+                    const cols = parseDelimitedLine(lines[i], delimiter);
+                    const obj = {};
+                    headers.forEach((h, colIdx) => {
+                        obj[h] = cols[colIdx] !== undefined ? cols[colIdx] : '';
+                    });
+                    parsedObjects.push(obj);
+                }
+            }
+
+            let addedCount = 0;
+            let updatedCount = 0;
+            let repairedCount = 0;
+
+            parsedObjects.forEach((rawItem, idx) => {
+                const { record, repaired } = normalizeRecordFaultTolerant(rawItem, adminState.records.length + idx);
+                if (repaired) repairedCount++;
+
+                const existingIdx = adminState.records.findIndex(r => r.bookingId === record.bookingId);
+                if (existingIdx !== -1) {
+                    adminState.records[existingIdx] = record;
+                    updatedCount++;
+                } else {
+                    adminState.records.unshift(record);
+                    addedCount++;
+                }
+            });
+
+            adminState.repairedFieldsCount += repairedCount;
+            saveAdminCache();
+            updateSyncStatusUi();
+            refreshAllViews();
+            closeImportModal();
+
+            showAdminToast(
+                `智慧容錯匯入完成：新增 ${addedCount} 筆、更新 ${updatedCount} 筆，自動修復異常/缺漏欄位 ${repairedCount} 筆。`
+            );
+        }
+
+        function exportToCsv() {
+            const headers = [
+                '預約編號', '狀態', '看診日期', '門診時段', '科別', '醫師',
+                '看診序號', '預估報到', '病患姓名', '聯絡電話', '生日/驗證碼', '症狀與備註'
+            ];
+
+            const rows = adminState.records.map(r => {
+                const sess = SESSIONS.find(s => s.id === r.sessionId) || SESSIONS[0];
+                const statusMap = {
+                    REGISTERED: '已預約',
+                    CHECKED_IN: '已報到',
+                    COMPLETED: '已看診',
+                    CANCELLED: '已取消'
+                };
+                return [
+                    r.bookingId,
+                    statusMap[r.status] || r.status,
+                    r.date,
+                    `${sess.zh} (${sess.range})`,
+                    r.department,
+                    r.doctorName,
+                    r.queueNumber,
+                    r.estCheckIn,
+                    r.patientName,
+                    r.phone,
+                    r.verifyCode,
+                    r.symptomsAndNotes
+                ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `AAA診所預約名冊_${adminState.selectedDate}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // =====================================================================
+        // 8. 升級版完整 Code.gs 檢視與複製 (支援 doGet 讀取與 updateStatus)
+        // =====================================================================
+        const FULL_BACKEND_CODE_GS = `/**
+ * AAA診所 網路掛號與後台管理系統 — 完整雙向同步後端 (Code.gs)
+ * 支援功能：
+ * 1. index.html 病患掛號寫入 (create) 與取消 (cancel)
+ * 2. admin.html 後台完整讀取預約列表 (?mode=records)
+ * 3. admin.html 櫃檯狀態更新 (updateStatus：已報到 / 已完診 / 已取消) 與現場加掛
+ */
+const SHEET_NAME = 'AAA診所掛號紀錄';
+const HEADERS = [
+  '預約編號', '狀態', '看診日期', '門診時段', '科別', '醫師',
+  '看診序號', '預估報到', '病患姓名', '聯絡電話', '生日/驗證碼',
+  '症狀與備註', 'Google日曆事件ID', '建立/更新時間'
+];
+
+function getOrCreateSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(HEADERS);
+    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#E6F0ED');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doGet(e) {
+  try {
+    const mode = (e && e.parameter && e.parameter.mode) ? String(e.parameter.mode) : 'counts';
+    const sheet = getOrCreateSheet_();
+    const rows = sheet.getDataRange().getValues();
+
+    if (mode === 'records') {
+      const records = [];
+      for (let i = 1; i < rows.length; i++) {
+        if (!rows[i][0]) continue;
+        const dateVal = rows[i][2] instanceof Date
+          ? Utilities.formatDate(rows[i][2], 'Asia/Taipei', 'yyyy-MM-dd')
+          : String(rows[i][2] || '');
+        records.push({
+          bookingId: String(rows[i][0] || ''),
+          status: String(rows[i][1] || 'REGISTERED'),
+          date: dateVal,
+          sessionLabel: String(rows[i][3] || ''),
+          department: String(rows[i][4] || ''),
+          doctorName: String(rows[i][5] || ''),
+          queueNumber: Number(rows[i][6]) || 1,
+          estCheckIn: String(rows[i][7] || ''),
+          patientName: String(rows[i][8] || ''),
+          phone: String(rows[i][9] || ''),
+          verifyCode: String(rows[i][10] || ''),
+          symptomsAndNotes: String(rows[i][11] || ''),
+          updatedAt: String(rows[i][13] || '')
+        });
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, records: records }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const counts = {};
+    for (let i = 1; i < rows.length; i++) {
+      const status = String(rows[i][1] || '');
+      if (status.indexOf('取消') === -1 && status.indexOf('CANCEL') === -1) {
+        const dateVal = rows[i][2] instanceof Date
+          ? Utilities.formatDate(rows[i][2], 'Asia/Taipei', 'yyyy-MM-dd')
+          : String(rows[i][2]);
+        const key = dateVal + '|' + String(rows[i][3] || '') + '|' + String(rows[i][5] || '');
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, counts: counts }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    const data = JSON.parse((e && e.postData) ? e.postData.contents : '{}');
+    const sheet = getOrCreateSheet_();
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+
+    if (data.action === 'create') {
+      let eventId = '';
+      try {
+        const cal = CalendarApp.getDefaultCalendar();
+        const startDt = new Date(data.date + 'T' + data.sessionStart + ':00+08:00');
+        const endDt = new Date(data.date + 'T' + data.sessionEnd + ':00+08:00');
+        const title = '[AAA診所] ' + data.department + ' ' + data.doctorName + ' - 第' + data.queueNumber + '號 ' + data.patientName;
+        const ev = cal.createEvent(title, startDt, endDt, {
+          description: '預約編號：' + data.bookingId + '\\n病患：' + data.patientName + '\\n電話：' + data.phone + '\\n備註：' + data.symptomsAndNotes,
+          location: 'AAA診所'
+        });
+        eventId = ev.getId();
+      } catch (calErr) {
+        eventId = 'CAL_ERR: ' + calErr.message;
+      }
+
+      sheet.appendRow([
+        data.bookingId,
+        data.status === 'CHECKED_IN' ? '已報到 (Checked In)' : '已掛號 (Confirmed)',
+        data.date,
+        data.sessionLabel,
+        data.department,
+        data.doctorName,
+        data.queueNumber,
+        data.estCheckIn,
+        data.patientName,
+        "'" + data.phone,
+        "'" + data.verifyCode,
+        data.symptomsAndNotes,
+        eventId,
+        nowStr
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, bookingId: data.bookingId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (data.action === 'cancel' || data.action === 'updateStatus') {
+      const rows = sheet.getDataRange().getValues();
+      const statusTextMap = {
+        CHECKED_IN: '已報到 (Checked In)',
+        COMPLETED: '已看診 (Completed)',
+        CANCELLED: '已取消 (Cancelled)',
+        REGISTERED: '已掛號 (Confirmed)'
+      };
+      const newLabel = data.action === 'cancel' ? '已取消 (Cancelled)' : (statusTextMap[data.status] || data.status);
+
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(data.bookingId)) {
+          sheet.getRange(i + 1, 2).setValue(newLabel);
+          sheet.getRange(i + 1, 14).setValue(nowStr);
+          if (data.action === 'cancel' || data.status === 'CANCELLED') {
+            const eventId = String(rows[i][12] || '');
+            if (eventId && !eventId.startsWith('CAL_ERR')) {
+              try {
+                const ev = CalendarApp.getDefaultCalendar().getEventById(eventId);
+                if (ev) ev.deleteEvent();
+              } catch (e2) {}
+            }
+          }
+          break;
+        }
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, bookingId: data.bookingId }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unsupported action' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+        function openScriptSettingsModal() {
+            document.getElementById('adminScriptUrlInput').value = getClinicWebhookUrl();
+            document.getElementById('fullCodeGsPreview').textContent = FULL_BACKEND_CODE_GS;
+            document.getElementById('scriptSettingsModal').classList.remove('hidden');
+        }
+
+        function closeScriptSettingsModal() {
+            document.getElementById('scriptSettingsModal').classList.add('hidden');
+        }
+
+        function saveAdminScriptUrl() {
+            const val = document.getElementById('adminScriptUrlInput').value.trim();
+            localStorage.setItem(CLINIC_URL_STORAGE_KEY, val);
+            closeScriptSettingsModal();
+            syncFromCloud(true);
+        }
+
+        function copyFullBackendCode() {
+            const ta = document.createElement('textarea');
+            ta.value = FULL_BACKEND_CODE_GS;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+
+            const btn = document.getElementById('copyFullCodeBtnText');
+            const orig = btn.textContent;
+            btn.textContent = '✓ 已複製完整 Code.gs';
+            setTimeout(() => { btn.textContent = orig; }, 2000);
+        }
+
+        // =====================================================================
+        // 9. 語系切換、通知橫幅與系統初始化
+        // =====================================================================
+        function toggleLanguage() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : 'en';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (I18N[currentLang][key]) {
+                    el.textContent = I18N[currentLang][key];
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (I18N[currentLang][key]) {
+                    el.placeholder = I18N[currentLang][key];
+                }
+            });
+
+            updateSyncStatusUi();
+            refreshAllViews();
+        }
+
+        function showAdminToast(msg) {
+            document.getElementById('adminToastText').textContent = msg;
+            document.getElementById('adminToastBanner').classList.remove('hidden');
+        }
+
+        function hideAdminToast() {
+            document.getElementById('adminToastBanner').classList.add('hidden');
+        }
+
+        window.onload = function () {
+            const existingSession = sessionStorage.getItem(STAFF_SESSION_KEY);
+            if (existingSession) {
+                enterAdminDashboard();
+            }
+        };
+    </script>
+</body>
+</html>
